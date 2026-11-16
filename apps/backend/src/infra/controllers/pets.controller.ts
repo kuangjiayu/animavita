@@ -18,6 +18,7 @@ import FindNearestPets from '../../core/application/usecases/adopter/find-neares
 import UpdatePostedPet from '../../core/application/usecases/owner/update-posted-pet/update-posted-pet';
 import RemovePostedPet from '../../core/application/usecases/owner/remove-posted-pet/remove-posted-pet';
 import GetMyPets from '../../core/application/usecases/owner/get-my-pets/get-my-pets';
+import GetPet from '../../core/application/usecases/owner/get-pet/get-pet';
 import RequestPetAdoption from '../../core/application/usecases/adopter/request-pet-adoption/request-pet-adoption';
 
 @Controller('api/v1/pets')
@@ -28,6 +29,7 @@ export class PetsController {
     private readonly removePostedPet: RemovePostedPet,
     private readonly findNearestPets: FindNearestPets,
     private readonly getMyPets: GetMyPets,
+    private readonly getPet: GetPet,
     private readonly requestPetAdoption: RequestPetAdoption,
   ) {}
 
@@ -71,6 +73,12 @@ export class PetsController {
     @Query() { radius }: { radius: number },
   ) {
     return await this.findNearestPets.execute({ radius, adopterId: userId });
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Get(':id')
+  async pet(@Param('id') petId: string) {
+    return await this.getPet.execute(petId);
   }
 
   @Post(':petId/request')

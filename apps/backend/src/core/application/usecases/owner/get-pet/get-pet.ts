@@ -1,10 +1,8 @@
-import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import {
-  MongoPet,
-  PetDocument,
-} from '../../../../../infra/mongo/schemas/pet.schema';
+import { Inject, Injectable } from '@nestjs/common';
+import PetRepository, {
+  PET_REPOSITORY,
+} from '../../../repositories/pet.repository';
+import { NotFoundError } from '../../../../domain/errors';
 
 type Output = {
   name: string;
@@ -20,22 +18,26 @@ type Output = {
 @Injectable()
 export default class GetPet {
   constructor(
-    @InjectModel(MongoPet.name)
-    private readonly petModel: Model<PetDocument>,
+    @Inject(PET_REPOSITORY)
+    private readonly petRepository: PetRepository,
   ) {}
 
   async execute(petId: string): Promise<Output> {
-    const document = await this.petModel.findOne({ _id: petId });
+    const pet = await this.petRepository.getById(petId);
+
+    if (!pet) {
+      throw new NotFoundError('Pet not found');
+    }
 
     return {
-      name: document.name,
-      breed: document.breed,
-      maturity: document.maturity,
-      type: document.type,
-      gender: document.gender,
-      size: document.size,
-      observations: document.observations,
-      photos: document.photos,
+      name: pet.name,
+      breed: pet.breed,
+      maturity: pet.maturity,
+      type: pet.type,
+      gender: pet.gender,
+      size: pet.size,
+      observations: pet.observations,
+      photos: pet.photos,
     };
   }
 }
