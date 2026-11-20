@@ -1,6 +1,6 @@
 import { PetDao } from '../../core/application/dao/pet.dao';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { Injectable } from '@nestjs/common';
 import {
   MongoPet,
@@ -66,9 +66,7 @@ export class MongoPetDAO implements PetDao {
 
   async getByOwner(ownerId): Promise<Pet[]> {
     const documents = await this.petModel.find({
-      user: {
-        $eq: ownerId,
-      },
+      user: new Types.ObjectId(ownerId),
     });
 
     return documents.map((document) => ({
