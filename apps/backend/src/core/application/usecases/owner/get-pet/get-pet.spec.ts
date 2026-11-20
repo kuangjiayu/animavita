@@ -15,6 +15,7 @@ describe('GetPet', () => {
   it('returns the pet when found', async () => {
     petRepository.getById.mockResolvedValue(
       Pet.create({
+        id: 'pet-1',
         name: 'Max',
         breed: 'Golden Retriever',
         maturity: 'adult',
@@ -29,6 +30,8 @@ describe('GetPet', () => {
     );
 
     await expect(useCase.execute('pet-1')).resolves.toEqual({
+      id: 'pet-1',
+      ownerId: 'owner-1',
       name: 'Max',
       breed: 'Golden Retriever',
       maturity: 'adult',

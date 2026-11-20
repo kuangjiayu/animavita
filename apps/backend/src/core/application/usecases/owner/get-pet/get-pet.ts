@@ -5,6 +5,8 @@ import PetRepository, {
 import { NotFoundError } from '../../../../domain/errors';
 
 type Output = {
+  id: string;
+  ownerId: string;
   name: string;
   breed: string;
   maturity: string;
@@ -30,6 +32,8 @@ export default class GetPet {
     }
 
     return {
+      id: pet.id,
+      ownerId: pet.ownerId,
       name: pet.name,
       breed: pet.breed,
       maturity: pet.maturity,
