@@ -39,7 +39,7 @@ export class PetsController {
     @Body() petData: CreateAdoptionRequest,
     @User() { sub: userId }: JwtPayload,
   ) {
-    await this.postPetForAdoption.execute(petData, userId);
+    return this.postPetForAdoption.execute(petData, userId);
   }
 
   @Patch()
