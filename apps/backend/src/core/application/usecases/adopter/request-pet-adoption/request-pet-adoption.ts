@@ -37,6 +37,10 @@ export default class RequestPetAdoption {
       throw new NotFoundError('User not found');
     }
 
+    if (!user.role) {
+      throw new UnauthorizedError('User has no role assigned');
+    }
+
     if (!user.role.isAdopter) {
       throw new UnauthorizedError(
         'User is not authorized to request pet adoption',

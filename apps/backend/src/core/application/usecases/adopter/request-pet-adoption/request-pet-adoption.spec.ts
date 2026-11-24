@@ -53,6 +53,16 @@ describe('RequestPetAdoption', () => {
     });
   });
 
+  describe('when the user has no role', () => {
+    it('throws an error', async () => {
+      const data = userFactory.build(); // 注意：这里不传 role
+      const { id } = await userService.create(data);
+      await expect(
+        requestPetAdoption.execute({ petId: 'pet-123' }, id),
+      ).rejects.toThrow('User has no role assigned');
+    });
+  });
+
   describe('when the user is not an adopter', () => {
     it('throws an error', async () => {
       const ownerData = userFactory.build();

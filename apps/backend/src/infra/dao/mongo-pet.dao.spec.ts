@@ -1,20 +1,23 @@
-import mongoose, { Model, Types } from 'mongoose';
+import mongoose, { Types, Model } from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import { MongoPet, PetSchema } from '../mongo/schemas/pet.schema';
+import { PetDocument, PetSchema } from '../mongo/schemas/pet.schema';
 import { MongoPetDAO } from './mongo-pet.dao';
 
 jest.setTimeout(60000);
 
 let mongo: MongoMemoryServer;
-let model: Model<MongoPet>;
+let model: Model<PetDocument>;
 let dao: MongoPetDAO;
 
 beforeAll(async () => {
   mongo = await MongoMemoryServer.create();
   await mongoose.connect(mongo.getUri());
-  // 模型名必须唯一，不能复用 'MongoPet'，否则 OverwriteModelError
-  model = mongoose.model<MongoPet>('MongoPetDAOSpec', PetSchema);
-  dao = new MongoPetDAO(model as any);
+  model = mongoose.model<PetDocument>('MogoPetDaoSpec', PetSchema);
+  dao = new MongoPetDAO(model);
+});
+
+beforeEach(async () => {
+  await model.deleteMany({});
 });
 
 afterAll(async () => {
@@ -22,11 +25,10 @@ afterAll(async () => {
   await mongo.stop();
 });
 
-it('能插进一条 pet', async () => {
+it('按 owner id 字符串返回该 owner 的宠物', async () => {
   const userId = new Types.ObjectId();
+  const otherUserId = new Types.ObjectId();
 
-  // TODO(你写)：用 model.create 插入一条 pet
-  // 要求：user 字段是 userId（ObjectId），pet.schema.ts 里 required 的字段一个都不能少
   await model.create({
     name: 'Dog',
     gender: 'female',
@@ -37,6 +39,17 @@ it('能插进一条 pet', async () => {
     user: userId,
   } as any);
 
+  await model.create({
+    name: 'Cat',
+    gender: 'female',
+    breed: 'unkown',
+    type: 'cat',
+    maturity: 'young',
+    size: 'big',
+    user: otherUserId,
+  } as any);
+
   const result = await dao.getByOwner(userId.toString());
   expect(result).toHaveLength(1);
+  expect(result[0].name).toBe('Dog');
 });
