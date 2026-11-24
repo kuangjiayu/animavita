@@ -2,7 +2,12 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { request } from '../api'
 
-type Session = { accessToken: string; refreshToken: string; name: string; sessionId: string }
+type Session = {
+  accessToken: string
+  refreshToken: string
+  name: string
+  sessionId: string
+}
 
 export const useAuth = defineStore('auth', () => {
   const token = ref(localStorage.getItem('token') ?? '')
@@ -17,5 +22,12 @@ export const useAuth = defineStore('auth', () => {
     localStorage.setItem('name', data.name)
   }
 
-  return { token, name, signIn }
+  function signOut() {
+    token.value = ''
+    name.value = ''
+    localStorage.removeItem('token')
+    localStorage.removeItem('name')
+  }
+
+  return { token, name, signIn, signOut }
 })

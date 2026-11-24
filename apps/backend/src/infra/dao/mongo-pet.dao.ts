@@ -65,9 +65,7 @@ export class MongoPetDAO implements PetDao {
   }
 
   async getByOwner(ownerId): Promise<Pet[]> {
-    const documents = await this.petModel.find({
-      user: new Types.ObjectId(ownerId),
-    });
+    const documents = await this.petModel.find({ user: new Types.ObjectId(ownerId) });
 
     return documents.map((document) => ({
       id: document._id.toString(),

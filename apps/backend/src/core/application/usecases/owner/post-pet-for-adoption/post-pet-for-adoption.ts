@@ -33,6 +33,10 @@ export default class PostPetForAdoption {
       throw new NotFoundError('User not found');
     }
 
+    if (!user.role) {
+      throw new UnauthorizedError('User has no role assigned');
+    }
+
     if (!user.role.isOwner) {
       throw new UnauthorizedError(
         'User is not authorized to post a pet for adoption',

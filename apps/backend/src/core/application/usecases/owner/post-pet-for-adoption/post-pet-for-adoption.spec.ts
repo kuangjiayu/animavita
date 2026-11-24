@@ -46,6 +46,14 @@ describe('PostPetForAdoption', () => {
     });
   });
 
+  describe('when the user has no role', () => {
+    it('throws an error', async () => {
+      await expect(
+        postPetForAdoption.execute({} as PostPetForAdoptionInput, user.id),
+      ).rejects.toThrow('User has no role assigned');
+    });
+  });
+
   describe('when the user is not an owner', () => {
     beforeEach(async () => {
       await completeSignUp.execute(user.id, {

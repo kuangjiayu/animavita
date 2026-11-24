@@ -1,0 +1,78 @@
+/* Animavita 主题
+   来源：design-system/animavita（ui-ux-pro-max 生成）
+   配色：ui-ux-pro-max --domain color "warm cozy friendly pet care" → Pet Tech App
+   原则：颜色/圆角/阴影走 token；质感只保留"柔"，不做厚 3D。 */
+
+:root {
+  /* 暖色 token */
+  --color-primary: #f97316;
+  --color-on-primary: #0f172a;
+  --color-secondary: #fb923c;
+  --color-accent: #2563eb;
+  --color-background: #fff7ed;
+  --color-foreground: #9a3412;
+  --color-card: #ffffff;
+  --color-muted: #f1f0f0;
+  --color-muted-foreground: #475569;
+  --color-border: #fed7aa;
+  --color-destructive: #dc2626;
+  --font-heading: 'Varela Round', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-body: 'Nunito Sans', 'Microsoft YaHei', system-ui, sans-serif;
+  --shadow-sm: 0 1px 2px rgba(154, 52, 18, 0.06);
+  --shadow-md: 0 4px 12px rgba(154, 52, 18, 0.08);
+  --shadow-lg: 0 10px 24px rgba(154, 52, 18, 0.12);
+  --radius-card: 14px;
+  --radius-control: 10px;
+
+  /* Element Plus 主题变量 */
+  --el-color-primary: #f97316;
+  --el-color-primary-light-3: #fb9d5c;
+  --el-color-primary-light-5: #fcb98a;
+  --el-color-primary-light-7: #fdd5b9;
+  --el-color-primary-light-8: #fee3d0;
+  --el-color-primary-light-9: #fef1e8;
+  --el-color-primary-dark-2: #c75c12;
+  --el-color-success: #16a34a;
+  --el-color-warning: #f59e0b;
+  --el-color-danger: #dc2626;
+  --el-border-radius-base: 10px;
+  --el-font-family: var(--font-body);
+  --el-text-color-primary: #9a3412;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-body);
+}
+
+h1,
+h2,
+h3,
+.title {
+  font-family: var(--font-heading);
+}
+
+/* 卡片：暖色细边 + 柔和阴影 */
+.el-card {
+  border-radius: var(--radius-card);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-md);
+}
+
+.el-button {
+  border-radius: var(--radius-control);
+  transition: transform 160ms ease-out, box-shadow 160ms ease-out;
+}
+.el-button:active {
+  transform: translateY(1px);
+}
+.el-button--primary {
+  box-shadow: 0 4px 10px rgba(249, 115, 22, 0.28);
+}
+.el-input__wrapper {
+  border-radius: var(--radius-control);
+}
+.el-tag {
+  border-radius: 999px;
+}
