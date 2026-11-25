@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { request } from '../api'
 
 type Session = {
@@ -29,5 +29,13 @@ export const useAuth = defineStore('auth', () => {
     localStorage.removeItem('name')
   }
 
-  return { token, name, signIn, signOut }
+  // JWT 的 payload 是 base64url（不是加密），可以直接解出 sub = 当前用户 id
+  const userId = computed(() => {
+    const payload = token.value.split('.')[1]
+    if (!payload) return ''
+    const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'))
+    return JSON.parse(json).sub as string
+  })
+
+  return { token, name, userId, signIn, signOut }
 })
