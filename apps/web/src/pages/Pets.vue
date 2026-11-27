@@ -1,14 +1,20 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAuth } from '../stores/auth'
 import { request } from '../api'
 import AppHeader from '../components/AppHeader.vue'
 
-type Pet = { id: string; name: string; breed: string; type: string; size: string; photos: string[] }
+type Pet = {
+  id: string
+  name: string
+  breed: string
+  type: string
+  size: string
+  maturity: string
+  photos: string[]
+}
 
 const router = useRouter()
-const auth = useAuth()
 
 const pets = ref<Pet[]>([])
 const loading = ref(true)
@@ -18,9 +24,7 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    pets.value = await request<Pet[]>('/pets/my', {
-      headers: { Authorization: `Bearer ${auth.token}` },
-    })
+    pets.value = await request<Pet[]>('/pets/my')
   } catch (e) {
     error.value = (e as Error).message
   } finally {

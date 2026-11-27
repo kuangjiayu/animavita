@@ -15,8 +15,20 @@ export function setUnauthorizedHandler(handler: () => void) {
   onUnauthorized = handler
 }
 
+// 从浏览器存储里取 token；没有就返回空对象。
+// 为什么不从 pinia 取：api 不能 import store（循环依赖），而 localStorage 由 signIn/signOut 同步维护。
+function authHeader(): Record<string, string> {
+  const token = localStorage.getItem('token')
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const headers = { 'Content-Type': 'application/json', ...(init.headers ?? {}) }
+  // 顺序即优先级：默认值在前，调用方显式传入的在后（后写覆盖前写）
+  const headers = {
+    'Content-Type': 'application/json',
+    ...authHeader(),
+    ...(init.headers ?? {}),
+  }
   const res = await fetch(BASE + path, { ...init, headers })
   const body = await res.json().catch(() => null)
 

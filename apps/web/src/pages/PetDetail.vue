@@ -34,9 +34,7 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    pet.value = await request<PetDetail>(`/pets/${route.params.id}`, {
-      headers: { Authorization: `Bearer ${auth.token}` },
-    })
+    pet.value = await request<PetDetail>(`/pets/${route.params.id}`)
   } catch (e) {
     error.value = (e as Error).message
   } finally {
@@ -44,8 +42,17 @@ async function load() {
   }
 }
 
-function apply() {
-  ElMessage.info('申请功能下一步实现')
+const applied = ref(false)
+
+async function apply() {
+  if (!pet.value) return
+  try {
+    await request(`/pets/${pet.value.id}/request`, { method: 'POST' })
+    applied.value = true
+    ElMessage.success('申请已发送')
+  } catch (e) {
+    ElMessage.error((e as Error).message)
+  }
 }
 
 onMounted(load)
@@ -79,8 +86,14 @@ onMounted(load)
           </el-descriptions>
 
           <div class="actions">
-            <el-button v-if="!isOwner" type="primary" size="large" @click="apply">
-              申请领养
+            <el-button
+              v-if="!isOwner"
+              type="primary"
+              size="large"
+              :disabled="applied"
+              @click="apply"
+            >
+              {{ applied ? '已申请' : '申请领养' }}
             </el-button>
             <span v-else class="own-tip">这是你发布的宠物</span>
             <el-button size="large" @click="router.push('/pets')">返回列表</el-button>
