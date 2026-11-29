@@ -67,6 +67,21 @@ export class AdoptionRequest {
     }
   }
 
+  /**
+   * 取消/被拒之后重新申请：复用同一条记录，回到 pending。
+   * 不能直接新建 —— schema 上有 (petId, adopterId) 唯一索引。
+   */
+  reopen() {
+    if (this.status !== 'cancelled' && this.status !== 'denied') {
+      throw new ConflictError(
+        `This adoption request is ${this.status} and cannot be reopened`,
+      );
+    }
+
+    this._status = AdoptionRequestStatus.pending();
+    this._denialReason = null;
+  }
+
   static create(attributes: Attributes) {
     return new AdoptionRequest(attributes);
   }

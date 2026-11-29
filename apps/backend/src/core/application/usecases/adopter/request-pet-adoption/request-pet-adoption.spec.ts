@@ -10,6 +10,7 @@ import { UserService } from '../../../../../user/user.service';
 import RequestPetAdoption from './request-pet-adoption';
 import CompleteSignUp from '../../common/complete-sign-up/complete-sign-up';
 import PostPetForAdoption from '../../owner/post-pet-for-adoption/post-pet-for-adoption';
+import CancelAdoptionRequest from '../../adopter/cancel-adoption-request/cancel-adoption-request';
 import AdoptionRequestRepository, {
   ADOPTION_REQUEST_REPOSITORY,
 } from '../../../repositories/adoption-request.repository';
@@ -20,6 +21,7 @@ describe('RequestPetAdoption', () => {
   let completeSignUp: CompleteSignUp;
   let postPetForAdoption: PostPetForAdoption;
   let userService: UserService;
+  let cancelAdoptionRequest: CancelAdoptionRequest;
   let adoptionRequestRepository: AdoptionRequestRepository;
 
   beforeEach(async () => {
@@ -29,6 +31,7 @@ describe('RequestPetAdoption', () => {
         UserService,
         RequestPetAdoption,
         PostPetForAdoption,
+        CancelAdoptionRequest,
         CompleteSignUp,
       ],
     }).compile();
@@ -38,6 +41,9 @@ describe('RequestPetAdoption', () => {
     requestPetAdoption = fixture.get<RequestPetAdoption>(RequestPetAdoption);
     completeSignUp = fixture.get<CompleteSignUp>(CompleteSignUp);
     postPetForAdoption = fixture.get<PostPetForAdoption>(PostPetForAdoption);
+    cancelAdoptionRequest = fixture.get<CancelAdoptionRequest>(
+      CancelAdoptionRequest,
+    );
     adoptionRequestRepository = fixture.get<AdoptionRequestRepository>(
       ADOPTION_REQUEST_REPOSITORY,
     );
@@ -129,6 +135,33 @@ describe('RequestPetAdoption', () => {
       expect(request.petId).toBe(petId);
       expect(request.adopterId).toBe(adopterId);
       expect(request.status).toBe('pending');
+    });
+  });
+
+  describe('when the adopter cancelled and requests again', () => {
+    it('reopens the same request instead of creating a new one', async () => {
+      const ownerData = userFactory.build();
+      const { id: ownerId } = await userService.create(ownerData);
+      await completeSignUp.execute(ownerId, { role: 'owner' });
+
+      const petData = adoptionFactory.build();
+      const { id: petId } = await postPetForAdoption.execute(petData, ownerId);
+
+      const adopterData = userFactory.build();
+      const { id: adopterId } = await userService.create(adopterData);
+      await completeSignUp.execute(adopterId, { role: 'adopter' });
+
+      const first = await requestPetAdoption.execute({ petId }, adopterId);
+      await cancelAdoptionRequest.execute({ requestId: first.id }, adopterId);
+
+      const again = await requestPetAdoption.execute({ petId }, adopterId);
+
+      // 同一条记录被复用（唯一索引不允许新建第二条）
+      expect(again.id).toBe(first.id);
+
+      const reopened = await adoptionRequestRepository.getById(first.id);
+      expect(reopened.status).toBe('pending');
+      expect(reopened.denialReason).toBeNull();
     });
   });
 

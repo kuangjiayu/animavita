@@ -53,7 +53,7 @@ export default class RequestPetAdoption {
       throw new NotFoundError('Pet not found');
     }
 
-    // Check if user already requested this pet
+    // 已有一条同宠物同申请人的记录时，按状态决定：pending/accepted 拒绝，取消/被拒则重开
     const existingRequest =
       await this.adoptionRequestRepository.getByPetAndAdopter(
         input.petId,
@@ -61,7 +61,18 @@ export default class RequestPetAdoption {
       );
 
     if (existingRequest) {
-      throw new ConflictError('You have already requested this pet');
+      if (existingRequest.status === 'pending') {
+        throw new ConflictError('You have already requested this pet');
+      }
+
+      if (existingRequest.status === 'accepted') {
+        throw new ConflictError('You have already adopted this pet');
+      }
+
+      existingRequest.reopen();
+      await this.adoptionRequestRepository.store(existingRequest);
+
+      return { id: existingRequest.id };
     }
 
     const adoptionRequest = AdoptionRequest.create({
