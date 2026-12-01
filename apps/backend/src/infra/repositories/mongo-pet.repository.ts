@@ -29,7 +29,7 @@ export class MongoPetRepository implements PetRepository {
       photos: document.photos,
       type: document.type,
       observations: document.observations,
-      ownerId: document.user,
+      ownerId: document.user.toString(),
       location: {
         longitude: document.location.coordinates[0],
         latitude: document.location.coordinates[1],

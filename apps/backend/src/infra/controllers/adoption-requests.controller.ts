@@ -5,12 +5,14 @@ import { AccessTokenGuard } from '../../guards/accessToken.guard';
 import GetMyAdoptionRequests from '../../core/application/usecases/common/get-my-adoption-requests/get-my-adoption-requests';
 import CancelAdoptionRequest from '../../core/application/usecases/adopter/cancel-adoption-request/cancel-adoption-request';
 import DenyAdoptionRequest from '../../core/application/usecases/owner/deny-adoption-request/deny-adoption-request';
+import AcceptAdoptionRequest from '../../core/application/usecases/owner/accept-adoption-request/accept-adoption-request';
 
 @Controller('api/v1/adoption-requests')
 export class AdoptionRequestsController {
   constructor(
     private readonly getMyAdoptionRequests: GetMyAdoptionRequests,
     private readonly denyAdoptionRequest: DenyAdoptionRequest,
+    private readonly acceptAdoptionRequest: AcceptAdoptionRequest,
     private readonly cancelAdoptionRequest: CancelAdoptionRequest,
   ) {}
 
@@ -24,6 +26,12 @@ export class AdoptionRequestsController {
   @UseGuards(AccessTokenGuard)
   async deny(@Param('id') id: string, @User() { sub: userId }: JwtPayload) {
     return await this.denyAdoptionRequest.execute({ requestId: id }, userId);
+  }
+
+  @Patch(':id/accept')
+  @UseGuards(AccessTokenGuard)
+  async accept(@Param('id') id: string, @User() { sub: userId }: JwtPayload) {
+    return await this.acceptAdoptionRequest.execute({ requestId: id }, userId);
   }
 
   @Patch(':id/cancel')

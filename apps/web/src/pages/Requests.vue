@@ -1,74 +1,92 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { useAuth } from '../stores/auth'
-import { request } from '../api'
-import AppHeader from '../components/AppHeader.vue'
+import { ref, onMounted } from "vue";
+import { useRouter } from "vue-router";
+import { ElMessage } from "element-plus";
+import { useAuth } from "../stores/auth";
+import { request } from "../api";
+import AppHeader from "../components/AppHeader.vue";
 
-type Status = 'pending' | 'accepted' | 'denied' | 'cancelled'
+type Status = "pending" | "accepted" | "denied" | "cancelled";
 
 type AdoptionRequest = {
-  id: string
-  status: Status
-  createdAt: string
-  pet: { id: string; name: string; breed: string; owner: { id: string; name: string } }
-  adopter: { id: string; name: string }
-}
+  id: string;
+  status: Status;
+  createdAt: string;
+  pet: {
+    id: string;
+    name: string;
+    breed: string;
+    owner: { id: string; name: string };
+  };
+  adopter: { id: string; name: string };
+};
 
-const router = useRouter()
-const auth = useAuth()
+const router = useRouter();
+const auth = useAuth();
 
-const list = ref<AdoptionRequest[]>([])
-const loading = ref(true)
-const error = ref('')
+const list = ref<AdoptionRequest[]>([]);
+const loading = ref(true);
+const error = ref("");
 
 // 后端按角色返回：adopter 拿到"我发起的"，owner 拿到"我收到的"
 async function load() {
-  loading.value = true
-  error.value = ''
+  loading.value = true;
+  error.value = "";
   try {
-    list.value = await request<AdoptionRequest[]>('/adoption-requests/my')
+    list.value = await request<AdoptionRequest[]>("/adoption-requests/my");
   } catch (e) {
-    error.value = (e as Error).message
+    error.value = (e as Error).message;
   } finally {
-    loading.value = false
+    loading.value = false;
   }
 }
 
 // 我是申请人吗？（用 adopter.id 和我的 userId 比，比问"我是什么角色"更直接）
 function isMine(req: AdoptionRequest) {
-  return req.adopter.id === auth.userId
+  return req.adopter.id === auth.userId;
 }
 
 async function cancel(req: AdoptionRequest) {
   try {
-    await request(`/adoption-requests/${req.id}/cancel`, { method: 'PATCH' })
-    ElMessage.success('已取消申请')
-    await load()
+    await request(`/adoption-requests/${req.id}/cancel`, { method: "PATCH" });
+    ElMessage.success("已取消申请");
+    await load();
   } catch (e) {
-    ElMessage.error((e as Error).message)
+    ElMessage.error((e as Error).message);
+  }
+}
+
+async function accept(req: AdoptionRequest) {
+  try {
+    await request(`/adoption-requests/${req.id}/accept`, { method: "PATCH" });
+    ElMessage.success("已同意该申请");
+    await load();
+  } catch (e) {
+    ElMessage.error((e as Error).message);
   }
 }
 
 async function deny(req: AdoptionRequest) {
   try {
-    await request(`/adoption-requests/${req.id}/deny`, { method: 'PATCH' })
-    ElMessage.success('已拒绝该申请')
-    await load()
+    await request(`/adoption-requests/${req.id}/deny`, { method: "PATCH" });
+    ElMessage.success("已拒绝该申请");
+    await load();
   } catch (e) {
-    ElMessage.error((e as Error).message)
+    ElMessage.error((e as Error).message);
   }
 }
 
-const statusMap: Record<Status, { label: string; type: 'warning' | 'success' | 'danger' | 'info' }> = {
-  pending: { label: '待处理', type: 'warning' },
-  accepted: { label: '已同意', type: 'success' },
-  denied: { label: '已拒绝', type: 'danger' },
-  cancelled: { label: '已取消', type: 'info' },
-}
+const statusMap: Record<
+  Status,
+  { label: string; type: "warning" | "success" | "danger" | "info" }
+> = {
+  pending: { label: "待处理", type: "warning" },
+  accepted: { label: "已同意", type: "success" },
+  denied: { label: "已拒绝", type: "danger" },
+  cancelled: { label: "已取消", type: "info" },
+};
 
-onMounted(load)
+onMounted(load);
 </script>
 
 <template>
@@ -82,16 +100,31 @@ onMounted(load)
       <el-button text :loading="loading" @click="load">↻ 刷新</el-button>
     </div>
 
-    <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" class="mt" />
+    <el-alert
+      v-if="error"
+      :title="error"
+      type="error"
+      show-icon
+      :closable="false"
+      class="mt"
+    />
 
     <el-skeleton v-else-if="loading" :rows="5" animated class="mt" />
 
-    <el-empty v-else-if="list.length === 0" description="还没有申请" class="mt" />
+    <el-empty
+      v-else-if="list.length === 0"
+      description="还没有申请"
+      class="mt"
+    />
 
     <el-table v-else :data="list" class="mt" stripe>
       <el-table-column label="宠物" min-width="160">
         <template #default="{ row }">
-          <el-button text type="primary" @click="router.push(`/pets/${row.pet.id}`)">
+          <el-button
+            text
+            type="primary"
+            @click="router.push(`/pets/${row.pet.id}`)"
+          >
             {{ row.pet.name }}
           </el-button>
           <span class="breed">{{ row.pet.breed }}</span>
@@ -106,7 +139,11 @@ onMounted(load)
 
       <el-table-column label="状态" width="110">
         <template #default="{ row }">
-          <el-tag :type="statusMap[row.status as Status].type" effect="light" round>
+          <el-tag
+            :type="statusMap[row.status as Status].type"
+            effect="light"
+            round
+          >
             {{ statusMap[row.status as Status].label }}
           </el-tag>
         </template>
@@ -118,7 +155,7 @@ onMounted(load)
         </template>
       </el-table-column>
 
-      <el-table-column label="操作" width="140" align="right">
+      <el-table-column label="操作" width="170" align="right">
         <template #default="{ row }">
           <el-button
             v-if="row.status === 'pending' && isMine(row)"
@@ -128,14 +165,10 @@ onMounted(load)
           >
             取消
           </el-button>
-          <el-button
-            v-else-if="row.status === 'pending'"
-            type="warning"
-            text
-            @click="deny(row)"
-          >
-            拒绝
-          </el-button>
+          <template v-else-if="row.status === 'pending'">
+            <el-button type="success" text @click="accept(row)">同意</el-button>
+            <el-button type="warning" text @click="deny(row)">拒绝</el-button>
+          </template>
           <span v-else class="done">—</span>
         </template>
       </el-table-column>

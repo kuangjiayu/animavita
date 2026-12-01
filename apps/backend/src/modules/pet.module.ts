@@ -12,6 +12,7 @@ import RequestPetAdoption from '../core/application/usecases/adopter/request-pet
 import GetMyAdoptionRequests from '../core/application/usecases/common/get-my-adoption-requests/get-my-adoption-requests';
 import CancelAdoptionRequest from '../core/application/usecases/adopter/cancel-adoption-request/cancel-adoption-request';
 import DenyAdoptionRequest from '../core/application/usecases/owner/deny-adoption-request/deny-adoption-request';
+import AcceptAdoptionRequest from '../core/application/usecases/owner/accept-adoption-request/accept-adoption-request';
 
 @Module({
   imports: [UserModule],
@@ -26,6 +27,7 @@ import DenyAdoptionRequest from '../core/application/usecases/owner/deny-adoptio
     RequestPetAdoption,
     GetMyAdoptionRequests,
     DenyAdoptionRequest,
+    AcceptAdoptionRequest,
     CancelAdoptionRequest,
   ],
 })
