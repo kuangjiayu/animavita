@@ -94,3 +94,31 @@ export async function request<T>(
   if (!res.ok) throw new ApiError(res.status, body?.message ?? res.statusText)
   return body as T
 }
+
+/** 把后端返回的相对路径（/uploads/x.png）拼成可用的绝对地址 */
+export function assetUrl(path: string): string {
+  if (!path || /^https?:\/\//.test(path)) return path
+  const origin = BASE.replace(/\/api\/v1\/?$/, '')
+  return `${origin}${path}`
+}
+
+/**
+ * 文件上传：不能复用 request()，因为 multipart 的 Content-Type
+ * 必须由浏览器带 boundary 自动生成，手写会破坏解析。
+ */
+export async function upload<T>(path: string, form: FormData): Promise<T> {
+  const res = await fetch(BASE + path, {
+    method: 'POST',
+    headers: authHeader(),
+    body: form,
+  })
+
+  const body = await res.json().catch(() => null)
+
+  if (res.status === 401) {
+    onUnauthorized?.()
+  }
+
+  if (!res.ok) throw new ApiError(res.status, body?.message ?? res.statusText)
+  return body as T
+}

@@ -10,10 +10,8 @@ npm-debug.*
 *.mobileprovision
 *.orig.*
 web-build/
-
 # macOS
 .DS_Store
-
 # Logs
 logs
 *.log
@@ -22,12 +20,10 @@ pnpm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 lerna-debug.log*
-
 # Tests
 **/coverage
 apps/mobile/coverage
 /.nyc_output
-
 # IDEs and editors
 /.idea
 .project
@@ -36,29 +32,23 @@ apps/mobile/coverage
 *.launch
 .settings/
 *.sublime-workspace
-
-# Claude Code — shared settings are committed, personal ones are not
 .claude/settings.local.json
-
 # IDE - VSCode
 .vscode/*
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
-
 # fastlane
 **/fastlane/report.xml
-
 # deliver temporary files
 **/fastlane/Preview.html
-
 # snapshot generated screenshots
 **/fastlane/screenshots
-
 # scan temporary files
 **/fastlane/test_output
-
 **/android
 **/ios
 # pnpm store created by the backend dev container bind mount
 apps/backend/.pnpm-store/
+# local uploads (dev only)
+uploads/
