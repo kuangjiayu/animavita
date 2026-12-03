@@ -9,4 +9,5 @@ export default interface AdoptionRequestRepository {
     adopterId: string,
   ): Promise<AdoptionRequest | null>;
   store(request: AdoptionRequest): Promise<{ id: string }>;
+  getPendingByPetId(petId: string): Promise<AdoptionRequest[]>;
 }

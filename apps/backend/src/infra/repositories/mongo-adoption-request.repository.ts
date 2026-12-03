@@ -55,6 +55,25 @@ export class MongoAdoptionRequestRepository
     });
   }
 
+  async getPendingByPetId(petId: string): Promise<AdoptionRequest[]> {
+    if (!isValidObjectId(petId)) return [];
+
+    const documents = await this.adoptionRequestModel.find({
+      petId,
+      status: 'pending',
+    });
+
+    return documents.map((document) =>
+      AdoptionRequest.create({
+        id: document.id,
+        petId: document.petId,
+        adopterId: document.adopterId,
+        status: document.status,
+        denialReason: document.denialReason,
+      }),
+    );
+  }
+
   async store(request: AdoptionRequest) {
     const doc: MongoAdoptionRequest = {
       petId: request.petId,
