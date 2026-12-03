@@ -23,18 +23,21 @@ export const useAuth = defineStore('auth', () => {
     return role.value
   }
 
-  async function signIn(email: string, password: string) {
-    const body = JSON.stringify({ email, password })
-    const data = await request<Session>('/auth/signIn', { method: 'POST', body })
-
+  /** 登录/注册成功后统一写会话：内存 + 本地存储 */
+  function applySession(data: Session) {
     token.value = data.accessToken
     name.value = data.name
-
     localStorage.setItem('token', data.accessToken)
     localStorage.setItem('name', data.name)
     // 刷新会话要用：refreshToken 换新 access token，sessionId 定位服务端会话
     localStorage.setItem('refreshToken', data.refreshToken)
     localStorage.setItem('sessionId', data.sessionId)
+  }
+
+  async function signIn(email: string, password: string) {
+    const body = JSON.stringify({ email, password })
+    const data = await request<Session>('/auth/signIn', { method: 'POST', body })
+    applySession(data)
   }
 
   function signOut() {
@@ -56,5 +59,5 @@ export const useAuth = defineStore('auth', () => {
     return JSON.parse(json).sub as string
   })
 
-  return { token, name, role, userId, loadRole, signIn, signOut }
+  return { token, name, role, userId, loadRole, applySession, signIn, signOut }
 })

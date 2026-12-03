@@ -3,6 +3,8 @@ import Login from './pages/Login.vue'
 import Pets from './pages/Pets.vue'
 import PetDetail from './pages/PetDetail.vue'
 import Requests from './pages/Requests.vue'
+import Register from './pages/Register.vue'
+import PetForm from './pages/PetForm.vue'
 import { useAuth } from './stores/auth'
 
 const router = createRouter({
@@ -11,15 +13,18 @@ const router = createRouter({
     { path: '/', redirect: '/pets' },
     { path: '/login', name: 'login', component: Login },
     { path: '/pets', name: 'pets', component: Pets },
+    { path: '/pets/new', name: 'pet-new', component: PetForm },
     { path: '/pets/:id', name: 'pet-detail', component: PetDetail },
     { path: '/requests', name: 'requests', component: Requests },
+    { path: '/register', name: 'register', component: Register },
   ],
 })
 
 router.beforeEach((to) => {
   const auth = useAuth()
-  if (!auth.token && to.path !== '/login') return '/login'
-  if (auth.token && to.path === '/login') return '/pets'
+  const isPublic = to.path === '/login' || to.path === '/register'
+  if (!auth.token && !isPublic) return '/login'
+  if (auth.token && isPublic) return '/pets'
 })
 
 // 单页应用切换路由时浏览器不会移动焦点，读屏用户会"留在原地"。

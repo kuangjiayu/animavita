@@ -38,7 +38,12 @@ onMounted(load)
         <h2 class="title">{{ title }}</h2>
         <p class="sub">共 {{ pets?.length ?? 0 }} 只 · {{ subtitle }}</p>
       </div>
-      <el-button text :loading="loading" class="refresh" @click="load">↻ 刷新</el-button>
+      <div class="head-actions">
+        <el-button v-if="!isAdopter" type="primary" @click="router.push('/pets/new')">
+          发布宠物
+        </el-button>
+        <el-button text :loading="loading" class="refresh" @click="load">↻ 刷新</el-button>
+      </div>
     </div>
 
     <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" class="mt" />
@@ -78,6 +83,11 @@ onMounted(load)
 }
 .refresh {
   color: var(--color-muted-foreground, #475569);
+}
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .mt {
   margin-top: 20px;

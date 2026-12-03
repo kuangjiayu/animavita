@@ -40,6 +40,10 @@ async function submit() {
         <el-button type="primary" class="submit" :loading="loading" @click="submit">
           登 录
         </el-button>
+        <p class="foot">
+          还没有账号？
+          <el-button text type="primary" @click="router.push('/register')">去注册</el-button>
+        </p>
       </el-form>
     </el-card>
   </div>
@@ -73,5 +77,11 @@ async function submit() {
 .submit {
   width: 100%;
   margin-top: 4px;
+}
+.foot {
+  margin: 12px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--color-muted-foreground, #475569);
 }
 </style>
