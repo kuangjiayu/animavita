@@ -40,6 +40,7 @@ describe('GetPet', () => {
       size: 'big',
       observations: 'Friendly',
       photos: ['max.jpg'],
+      status: 'available',
     });
   });
 

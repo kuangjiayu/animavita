@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { EntityError } from '../../../../domain/errors';
 import { UserService } from '../../../../../user/user.service';
 import { UserRepository } from '../../../../../user/repositories/user-repository.interface';
 import { PET_DAO, PetDao } from '../../../dao/pet.dao';
@@ -23,6 +24,10 @@ export default class FindNearestPets {
 
   async execute(input: Input) {
     const adopter = await this.userService.findById(input.adopterId);
+
+    if (!adopter.location) {
+      throw new EntityError('User location is required to find nearby pets');
+    }
 
     const requestedPetIds = await this.adoptionRequestDao.getRequestedPetIds(
       input.adopterId,

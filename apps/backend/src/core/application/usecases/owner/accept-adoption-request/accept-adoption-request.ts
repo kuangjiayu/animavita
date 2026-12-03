@@ -68,7 +68,17 @@ export default class AcceptAdoptionRequest {
     request.accept();
 
     // ⑦ 唯一的写操作在最后：前面任何一步失败，数据库都不会被改动
-    //    注意 this. —— 不加就报「找不到名称 adoptionRequestRepository」
     await this.adoptionRequestRepository.store(request);
+
+    // ⑧ 级联：其余 pending 申请自动拒绝，宠物标记为已领养（CONTEXT.md: Cascade Denial）
+    const others = await this.adoptionRequestRepository.getPendingByPetId(pet.id);
+
+    for (const other of others) {
+      other.deny('pet_adopted');
+      await this.adoptionRequestRepository.store(other);
+    }
+
+    pet.markAdopted();
+    await this.petRepository.store(pet);
   }
 }

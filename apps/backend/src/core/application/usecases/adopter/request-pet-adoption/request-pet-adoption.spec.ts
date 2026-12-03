@@ -139,7 +139,7 @@ describe('RequestPetAdoption', () => {
   });
 
   describe('when the adopter cancelled and requests again', () => {
-    it('reopens the same request instead of creating a new one', async () => {
+    it('still refuses: one request per pet, ever (CONTEXT.md)', async () => {
       const ownerData = userFactory.build();
       const { id: ownerId } = await userService.create(ownerData);
       await completeSignUp.execute(ownerId, { role: 'owner' });
@@ -154,14 +154,9 @@ describe('RequestPetAdoption', () => {
       const first = await requestPetAdoption.execute({ petId }, adopterId);
       await cancelAdoptionRequest.execute({ requestId: first.id }, adopterId);
 
-      const again = await requestPetAdoption.execute({ petId }, adopterId);
-
-      // 同一条记录被复用（唯一索引不允许新建第二条）
-      expect(again.id).toBe(first.id);
-
-      const reopened = await adoptionRequestRepository.getById(first.id);
-      expect(reopened.status).toBe('pending');
-      expect(reopened.denialReason).toBeNull();
+      await expect(
+        requestPetAdoption.execute({ petId }, adopterId),
+      ).rejects.toThrow('You have already requested this pet');
     });
   });
 

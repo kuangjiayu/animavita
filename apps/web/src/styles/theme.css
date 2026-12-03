@@ -76,3 +76,37 @@ h3,
 .el-tag {
   border-radius: 999px;
 }
+
+/* ---------- 可访问性 ---------- */
+
+/* 键盘聚焦时必须有可见轮廓；鼠标点击不显示（避免脏） */
+:focus-visible {
+  outline: 3px solid var(--color-accent, #2563eb);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* 尊重系统的"减少动效"设置：关掉位移与过渡，避免前庭不适 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    transform: none !important;
+  }
+}
+
+/* 跳过导航：仅键盘用户可见 */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: #fff;
+  padding: 8px 12px;
+  z-index: 100;
+}
+.skip-link:focus {
+  left: 8px;
+  top: 8px;
+}

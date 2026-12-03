@@ -12,21 +12,40 @@ type Session = {
 export const useAuth = defineStore('auth', () => {
   const token = ref(localStorage.getItem('token') ?? '')
   const name = ref(localStorage.getItem('name') ?? '')
+  const role = ref(localStorage.getItem('role') ?? '')
+
+  // 角色决定列表页展示什么：owner 看自己发布的，adopter 看附近的
+  async function loadRole() {
+    if (role.value) return role.value
+    const me = await request<{ name: string; role: string }>('/auth/me')
+    role.value = me.role ?? ''
+    localStorage.setItem('role', role.value)
+    return role.value
+  }
 
   async function signIn(email: string, password: string) {
     const body = JSON.stringify({ email, password })
     const data = await request<Session>('/auth/signIn', { method: 'POST', body })
+
     token.value = data.accessToken
     name.value = data.name
+
     localStorage.setItem('token', data.accessToken)
     localStorage.setItem('name', data.name)
+    // 刷新会话要用：refreshToken 换新 access token，sessionId 定位服务端会话
+    localStorage.setItem('refreshToken', data.refreshToken)
+    localStorage.setItem('sessionId', data.sessionId)
   }
 
   function signOut() {
     token.value = ''
     name.value = ''
+    role.value = ''
     localStorage.removeItem('token')
     localStorage.removeItem('name')
+    localStorage.removeItem('refreshToken')
+    localStorage.removeItem('sessionId')
+    localStorage.removeItem('role')
   }
 
   // JWT 的 payload 是 base64url（不是加密），可以直接解出 sub = 当前用户 id
@@ -37,5 +56,5 @@ export const useAuth = defineStore('auth', () => {
     return JSON.parse(json).sub as string
   })
 
-  return { token, name, userId, signIn, signOut }
+  return { token, name, role, userId, loadRole, signIn, signOut }
 })

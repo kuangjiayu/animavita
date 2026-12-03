@@ -1,16 +1,18 @@
-export interface Pet {
+export type PetDto = {
   id: string;
+  ownerId: string;
   name: string;
-  maturity: string;
   breed: string;
+  maturity: string;
+  type: string;
   gender: string;
   size: string;
-  type: string;
   observations: string;
   photos: string[];
-}
+  status: 'available' | 'adopted' | 'removed';
+};
 
-export type NearPet = Pet & {
+export type NearPet = PetDto & {
   location: {
     longitude: number;
     latitude: number;
@@ -22,3 +24,6 @@ export type NearPet = Pet & {
   createdAt: string;
   updatedAt: string;
 };
+
+/** 实体 / DAO 都能提供的最小形状 */
+export type PetLike = Omit<PetDto, 'ownerId'> & { ownerId?: string };

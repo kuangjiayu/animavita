@@ -47,32 +47,44 @@ function isMine(req: AdoptionRequest) {
 }
 
 async function cancel(req: AdoptionRequest) {
-  try {
-    await request(`/adoption-requests/${req.id}/cancel`, { method: "PATCH" });
-    ElMessage.success("已取消申请");
-    await load();
-  } catch (e) {
-    ElMessage.error((e as Error).message);
-  }
+  await transition(req, "cancelled", "cancel", "已取消申请");
 }
 
 async function accept(req: AdoptionRequest) {
-  try {
-    await request(`/adoption-requests/${req.id}/accept`, { method: "PATCH" });
-    ElMessage.success("已同意该申请");
-    await load();
-  } catch (e) {
-    ElMessage.error((e as Error).message);
-  }
+  await transition(req, "accepted", "accept", "已同意该申请");
 }
 
 async function deny(req: AdoptionRequest) {
+  await transition(req, "denied", "deny", "已拒绝该申请");
+}
+
+const busyId = ref("");
+
+/**
+ * 乐观更新：先改 UI，再发请求；失败回滚。
+ * - 好处：点击立刻有反馈，不用等网络往返
+ * - 代价：必须记住旧状态，失败时还原，否则前端会"假装成功"
+ */
+async function transition(
+  req: AdoptionRequest,
+  next: Status,
+  action: "cancel" | "accept" | "deny",
+  successText: string,
+) {
+  if (busyId.value) return;
+
+  const previous = req.status;
+  busyId.value = req.id;
+  req.status = next;
+
   try {
-    await request(`/adoption-requests/${req.id}/deny`, { method: "PATCH" });
-    ElMessage.success("已拒绝该申请");
-    await load();
+    await request(`/adoption-requests/${req.id}/${action}`, { method: "PATCH" });
+    ElMessage.success(successText);
   } catch (e) {
+    req.status = previous;
     ElMessage.error((e as Error).message);
+  } finally {
+    busyId.value = "";
   }
 }
 
@@ -161,13 +173,31 @@ onMounted(load);
             v-if="row.status === 'pending' && isMine(row)"
             type="danger"
             text
+            :loading="busyId === row.id"
+            :disabled="busyId === row.id"
             @click="cancel(row)"
           >
             取消
           </el-button>
           <template v-else-if="row.status === 'pending'">
-            <el-button type="success" text @click="accept(row)">同意</el-button>
-            <el-button type="warning" text @click="deny(row)">拒绝</el-button>
+            <el-button
+              type="success"
+              text
+              :loading="busyId === row.id"
+              :disabled="busyId === row.id"
+              @click="accept(row)"
+            >
+              同意
+            </el-button>
+            <el-button
+              type="warning"
+              text
+              :loading="busyId === row.id"
+              :disabled="busyId === row.id"
+              @click="deny(row)"
+            >
+              拒绝
+            </el-button>
           </template>
           <span v-else class="done">—</span>
         </template>

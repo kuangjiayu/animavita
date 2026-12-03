@@ -22,7 +22,53 @@ function authHeader(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
-export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+type Tokens = { accessToken: string; refreshToken: string; sessionId: string }
+
+function saveTokens(tokens: Tokens) {
+  localStorage.setItem('token', tokens.accessToken)
+  // 后端会轮换 refresh token（旧的立即失效），所以必须覆盖
+  localStorage.setItem('refreshToken', tokens.refreshToken)
+  localStorage.setItem('sessionId', tokens.sessionId)
+}
+
+/** 用 refreshToken 换一套新令牌。故意用裸 fetch：走 request() 会在 401 时递归。 */
+async function doRefresh(): Promise<void> {
+  const refreshToken = localStorage.getItem('refreshToken')
+  const sessionId = localStorage.getItem('sessionId')
+
+  if (!refreshToken || !sessionId) {
+    throw new ApiError(401, 'No refresh token')
+  }
+
+  const res = await fetch(`${BASE}/auth/refresh`, {
+    headers: {
+      Authorization: `Bearer ${refreshToken}`,
+      'session-id': sessionId,
+    },
+  })
+
+  if (!res.ok) throw new ApiError(res.status, 'Refresh failed')
+
+  saveTokens((await res.json()) as Tokens)
+}
+
+// single-flight：并发多个 401 时只发一次刷新，其余请求复用同一个 Promise
+let refreshing: Promise<void> | null = null
+
+function refreshOnce(): Promise<void> {
+  if (!refreshing) {
+    refreshing = doRefresh().finally(() => {
+      refreshing = null // 无论成败都要清空，否则失败后永远拿旧 Promise
+    })
+  }
+  return refreshing
+}
+
+export async function request<T>(
+  path: string,
+  init: RequestInit = {},
+  retried = false,
+): Promise<T> {
   // 顺序即优先级：默认值在前，调用方显式传入的在后（后写覆盖前写）
   const headers = {
     'Content-Type': 'application/json',
@@ -35,8 +81,14 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   // 只有"带着 token 却被拒"才算会话失效；登录接口的 401 是密码错，不该跳转
   const carriesToken = Boolean((headers as Record<string, string>).Authorization)
 
-  if (res.status === 401 && carriesToken) {
-    onUnauthorized?.()
+  if (res.status === 401 && carriesToken && !retried) {
+    try {
+      await refreshOnce()
+      // 换到新 token 后重放一次原请求（retried=true 防止无限循环）
+      return await request<T>(path, init, true)
+    } catch {
+      onUnauthorized?.()
+    }
   }
 
   if (!res.ok) throw new ApiError(res.status, body?.message ?? res.statusText)

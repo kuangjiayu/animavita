@@ -14,6 +14,9 @@ import PostPetForAdoption from '../post-pet-for-adoption/post-pet-for-adoption';
 import AdoptionRequestRepository, {
   ADOPTION_REQUEST_REPOSITORY,
 } from '../../../repositories/adoption-request.repository';
+import PetRepository, {
+  PET_REPOSITORY,
+} from '../../../repositories/pet.repository';
 
 describe('AcceptAdoptionRequest', () => {
   let app: INestApplication;
@@ -23,6 +26,7 @@ describe('AcceptAdoptionRequest', () => {
   let postPetForAdoption: PostPetForAdoption;
   let userService: UserService;
   let adoptionRequestRepository: AdoptionRequestRepository;
+  let petRepository: PetRepository;
 
   beforeEach(async () => {
     const fixture: TestingModule = await Test.createTestingModule({
@@ -47,6 +51,7 @@ describe('AcceptAdoptionRequest', () => {
     adoptionRequestRepository = fixture.get<AdoptionRequestRepository>(
       ADOPTION_REQUEST_REPOSITORY,
     );
+    petRepository = fixture.get<PetRepository>(PET_REPOSITORY);
 
     await app.init();
   });
@@ -149,14 +154,42 @@ describe('AcceptAdoptionRequest', () => {
   });
 
   describe('when the request is valid', () => {
-    it('accepts it', async () => {
-      const { ownerId, requestId } = await createPendingRequest();
+    it('accepts it and marks the pet as adopted', async () => {
+      const { ownerId, petId, requestId } = await createPendingRequest();
 
       await acceptAdoptionRequest.execute({ requestId }, ownerId);
 
       const accepted = await adoptionRequestRepository.getById(requestId);
       expect(accepted.status).toBe('accepted');
       expect(accepted.denialReason).toBeNull();
+
+      const pet = await petRepository.getById(petId);
+      expect(pet.status).toBe('adopted');
+    });
+
+    it('cascade-denies the other pending requests with pet_adopted', async () => {
+      const { ownerId, petId } = await createOwnerWithPet();
+
+      const firstAdopterId = await createAdopter();
+      const { id: firstRequestId } = await requestPetAdoption.execute(
+        { petId },
+        firstAdopterId,
+      );
+
+      const secondAdopterId = await createAdopter();
+      const { id: secondRequestId } = await requestPetAdoption.execute(
+        { petId },
+        secondAdopterId,
+      );
+
+      await acceptAdoptionRequest.execute(
+        { requestId: firstRequestId },
+        ownerId,
+      );
+
+      const denied = await adoptionRequestRepository.getById(secondRequestId);
+      expect(denied.status).toBe('denied');
+      expect(denied.denialReason).toBe('pet_adopted');
     });
   });
 });

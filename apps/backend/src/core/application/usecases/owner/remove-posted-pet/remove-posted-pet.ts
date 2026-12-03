@@ -31,6 +31,8 @@ export default class RemovePostedPet {
       throw new UnauthorizedError("You're not authorized to remove this pet");
     }
 
-    await this.petRepository.remove(pet.id);
+    // 软删除：标记 removed，已有申请仍可解析（ADR-0003）；已领养的不允许撤下（ADR-0007）
+    pet.markRemoved();
+    await this.petRepository.store(pet);
   }
 }

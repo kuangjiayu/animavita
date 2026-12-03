@@ -22,4 +22,12 @@ router.beforeEach((to) => {
   if (auth.token && to.path === '/login') return '/pets'
 })
 
+// 单页应用切换路由时浏览器不会移动焦点，读屏用户会"留在原地"。
+// 每次导航后把焦点移到主内容区，键盘与读屏用户才知道页面已经换了。
+router.afterEach(() => {
+  requestAnimationFrame(() => {
+    document.getElementById('main')?.focus()
+  })
+})
+
 export default router

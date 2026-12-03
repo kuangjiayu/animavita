@@ -3,6 +3,8 @@ import PetGender, { PetGenderType } from './gender/gender';
 import PetType, { PetTypeType } from './type/type';
 import Location from '../location/location';
 import PetMaturity, { PetMaturityType } from './maturity/maturity';
+import PetStatus, { PetStatusType } from './status/status';
+import { ConflictError } from '../errors';
 
 interface Attributes {
   id?: string;
@@ -15,6 +17,7 @@ interface Attributes {
   observations: string;
   photos: string[];
   ownerId: string;
+  status?: string;
   location: {
     latitude: number;
     longitude: number;
@@ -36,6 +39,7 @@ export class Pet {
   private _type: PetType;
   private _gender: PetGender;
   private _size: PetSize;
+  private _status: PetStatus;
   readonly location: Location;
 
   private constructor(attributes: Attributes) {
@@ -49,6 +53,9 @@ export class Pet {
     this.type = attributes.type;
     this.gender = attributes.gender;
     this.size = attributes.size;
+    this._status = attributes.status
+      ? PetStatus.create(attributes.status)
+      : PetStatus.available();
     this.location = new Location(
       attributes.location.longitude,
       attributes.location.latitude,
@@ -137,6 +144,28 @@ export class Pet {
     if (type) this.type = type;
     if (observations) this.observations = observations;
     if (photos) this.photos = photos;
+  }
+
+  get status(): PetStatusType {
+    return this._status.getValue();
+  }
+
+  /** 有申请被接受：available → adopted（ADR-0002） */
+  markAdopted() {
+    if (!this._status.isAvailable()) {
+      throw new ConflictError(`Pet is ${this.status} and cannot be adopted`);
+    }
+
+    this._status = PetStatus.adopted();
+  }
+
+  /** Owner 撤下发布：软删除，已有申请仍能解析（ADR-0003 / ADR-0007） */
+  markRemoved() {
+    if (this._status.isAdopted()) {
+      throw new ConflictError('An adopted pet cannot be removed');
+    }
+
+    this._status = PetStatus.removed();
   }
 
   static create(attributes: Attributes) {

@@ -1,4 +1,4 @@
-import { NearPet, Pet } from '../dto/pet.dto';
+import { NearPet, PetLike } from '../dto/pet.dto';
 
 export const PET_DAO = 'PET_DAO';
 
@@ -14,5 +14,5 @@ interface FindNearestInput {
 
 export interface PetDao {
   findNearest(input: FindNearestInput): Promise<NearPet[]>;
-  getByOwner(ownerEmail): Promise<Pet[]>;
+  getByOwner(ownerId: string): Promise<PetLike[]>;
 }

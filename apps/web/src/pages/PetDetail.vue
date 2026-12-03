@@ -5,19 +5,8 @@ import { ElMessage } from 'element-plus'
 import { useAuth } from '../stores/auth'
 import { request } from '../api'
 import AppHeader from '../components/AppHeader.vue'
+import type { PetDetail } from '../types'
 
-type PetDetail = {
-  id: string
-  ownerId: string
-  name: string
-  breed: string
-  maturity: string
-  type: string
-  gender: string
-  size: string
-  observations: string
-  photos: string[]
-}
 
 const route = useRoute()
 const router = useRouter()
@@ -87,7 +76,7 @@ onMounted(load)
 
           <div class="actions">
             <el-button
-              v-if="!isOwner"
+              v-if="!isOwner && pet.status === 'available'"
               type="primary"
               size="large"
               :disabled="applied"
@@ -95,7 +84,10 @@ onMounted(load)
             >
               {{ applied ? '已申请' : '申请领养' }}
             </el-button>
-            <span v-else class="own-tip">这是你发布的宠物</span>
+            <span v-else-if="isOwner" class="own-tip">这是你发布的宠物</span>
+            <span v-else class="own-tip">
+              {{ pet.status === 'adopted' ? '这只宠物已被领养' : '这只宠物已下架' }}
+            </span>
             <el-button size="large" @click="router.push('/pets')">返回列表</el-button>
           </div>
         </div>

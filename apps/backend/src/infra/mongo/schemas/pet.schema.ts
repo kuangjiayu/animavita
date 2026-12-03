@@ -38,6 +38,9 @@ export class MongoPet {
   @Prop({ required: true, type: Types.ObjectId, ref: MongoUser.name })
   user: string;
 
+  @Prop({ required: true, enum: ['available', 'adopted', 'removed'], default: 'available' })
+  status: 'available' | 'adopted' | 'removed';
+
   @Prop()
   location: MongoLocation;
 }
