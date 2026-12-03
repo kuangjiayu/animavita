@@ -36,7 +36,7 @@ export class MongoPet {
   photos: string[];
 
   @Prop({ required: true, type: Types.ObjectId, ref: MongoUser.name })
-  user: string;
+  user: Types.ObjectId;
 
   @Prop({ required: true, enum: ['available', 'adopted', 'removed'], default: 'available' })
   status: 'available' | 'adopted' | 'removed';

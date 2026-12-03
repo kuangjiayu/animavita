@@ -3,7 +3,7 @@ import { Pet } from '../../core/domain/pet/pet';
 import PetRepository from '../../core/application/repositories/pet.repository';
 import { MongoPet, PetDocument } from '../mongo/schemas/pet.schema';
 import { InjectModel } from '@nestjs/mongoose';
-import { isValidObjectId, Model } from 'mongoose';
+import { isValidObjectId, Model, Types } from 'mongoose';
 
 @Injectable()
 export class MongoPetRepository implements PetRepository {
@@ -55,7 +55,7 @@ export class MongoPetRepository implements PetRepository {
       type: pet.type,
       observations: pet.observations,
       status: pet.status,
-      user: pet.ownerId,
+      user: new Types.ObjectId(pet.ownerId),
       location: {
         type: 'Point',
         coordinates: [longitude, latitude],

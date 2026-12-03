@@ -6,7 +6,11 @@ import PetRepository, {
 import UserRepository, {
   USER_REPOSITORY,
 } from '../../../repositories/user.repository';
-import { NotFoundError, UnauthorizedError } from '../../../../domain/errors';
+import {
+  EntityError,
+  NotFoundError,
+  UnauthorizedError,
+} from '../../../../domain/errors';
 
 export type PostPetForAdoptionInput = {
   name: string;
@@ -44,6 +48,13 @@ export default class PostPetForAdoption {
     }
 
     const owner = user;
+
+    // 发布宠物要用主人的位置（附近列表按距离筛），没有就明确告诉客户端去补，而不是崩成 500
+    if (!owner.location) {
+      throw new EntityError(
+        'User location is required to post a pet for adoption',
+      );
+    }
 
     const petAttributes = {
       ...input,
