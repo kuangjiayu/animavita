@@ -19,6 +19,7 @@ function signOut() {
     </div>
     <div class="right">
       <el-button text size="small" @click="router.push('/pets')">宠物</el-button>
+      <el-button text size="small" @click="router.push('/community')">社区</el-button>
       <el-button text size="small" @click="router.push('/requests')">我的申请</el-button>
       <span class="user">{{ auth.name || '同学' }}</span>
       <el-button text size="small" @click="signOut">退出</el-button>

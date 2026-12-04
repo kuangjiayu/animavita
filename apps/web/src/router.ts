@@ -5,6 +5,9 @@ import PetDetail from './pages/PetDetail.vue'
 import Requests from './pages/Requests.vue'
 import Register from './pages/Register.vue'
 import PetForm from './pages/PetForm.vue'
+import Community from './pages/Community.vue'
+import PostDetail from './pages/PostDetail.vue'
+import PostForm from './pages/PostForm.vue'
 import { useAuth } from './stores/auth'
 
 const router = createRouter({
@@ -16,6 +19,9 @@ const router = createRouter({
     { path: '/pets/new', name: 'pet-new', component: PetForm },
     { path: '/pets/:id', name: 'pet-detail', component: PetDetail },
     { path: '/requests', name: 'requests', component: Requests },
+    { path: '/community', name: 'community', component: Community },
+    { path: '/community/new', name: 'post-new', component: PostForm },
+    { path: '/community/:id', name: 'post-detail', component: PostDetail },
     { path: '/register', name: 'register', component: Register },
   ],
 })
