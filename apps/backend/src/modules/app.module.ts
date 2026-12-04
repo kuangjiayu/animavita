@@ -6,6 +6,7 @@ import { UserModule } from './user.module';
 import { PetModule } from './pet.module';
 import { GeolocationModule } from './geolocation.module';
 import { StorageModule } from './storage.module';
+import { CommunityModule } from './community.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { StorageModule } from './storage.module';
     AuthModule,
     GeolocationModule,
     StorageModule,
+    CommunityModule,
   ],
   controllers: [],
   providers: [],
