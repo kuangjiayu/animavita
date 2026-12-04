@@ -6,7 +6,20 @@ import { request, assetUrl } from '../api'
 import { useAsync } from '../composables/useAsync'
 import { useAuth } from '../stores/auth'
 import AppHeader from '../components/AppHeader.vue'
-import type { Post } from '../types/post'
+import type { Post, PostInteractions } from '../types/post'
+
+type CommentDto = {
+  id: string
+  postId: string
+  authorId: string
+  authorName: string
+  content: string
+  parentId: string | null
+  parentAuthorName: string | null
+  replyToId: string | null
+  replyToAuthorName: string | null
+  createdAt: string
+}
 
 const route = useRoute()
 const router = useRouter()
@@ -16,36 +29,142 @@ const { data: post, loading, error, run: load } = useAsync<Post>(() =>
   request<Post>(`/posts/${route.params.id}`),
 )
 
-const isMine = computed(() => !!post.value && post.value.authorId === auth.userId)
+const interactions = ref<PostInteractions>({
+  liked: false,
+  favorited: false,
+  likeCount: 0,
+  favoriteCount: 0,
+  commentCount: 0,
+})
+const comments = ref<CommentDto[]>([])
+const commentText = ref('')
+const editorOpen = ref(false)
+const replyTo = ref<CommentDto | null>(null)
 
+const roots = computed(() => comments.value.filter((comment) => !comment.parentId))
+
+function repliesOf(rootId: string) {
+  return comments.value.filter((comment) => comment.parentId === rootId)
+}
+
+function startReply(comment: CommentDto) {
+  replyTo.value = comment
+  editorOpen.value = true
+}
+
+function closeEditor() {
+  editorOpen.value = false
+  replyTo.value = null
+}
+const busy = ref(false)
+const sending = ref(false)
+
+const isMine = computed(() => !!post.value && post.value.authorId === auth.userId)
 const images = computed(() => (post.value?.images ?? []).map((image) => assetUrl(image)))
 
-/* ---------- 手动轮播：scroll-snap + 计数 ---------- */
+/* ---------- 图片手动轮播 ---------- */
 const track = ref<HTMLElement>()
 const activeIndex = ref(0)
 
 function onScroll() {
   const element = track.value
   if (!element) return
-
   activeIndex.value = Math.round(element.scrollLeft / element.clientWidth)
 }
 
 function go(direction: -1 | 1) {
   const element = track.value
   if (!element) return
-
   element.scrollBy({ left: element.clientWidth * direction, behavior: 'smooth' })
 }
 
-function formatTime(iso: string) {
-  const date = new Date(iso)
-  const minutes = Math.floor((Date.now() - date.getTime()) / 60000)
+/* ---------- 数据加载 ---------- */
+async function loadInteractions() {
+  try {
+    interactions.value = await request<PostInteractions>(
+      `/posts/${route.params.id}/interactions`,
+    )
+  } catch {
+    // 未登录或网络失败时保持默认值
+  }
+}
 
-  if (minutes < 1) return '刚刚'
-  if (minutes < 60) return `${minutes} 分钟前`
-  if (minutes < 60 * 24) return `${Math.floor(minutes / 60)} 小时前`
-  return date.toLocaleDateString()
+async function loadComments() {
+  comments.value = await request<CommentDto[]>(`/posts/${route.params.id}/comments`)
+}
+
+/* ---------- 点赞 / 收藏 ---------- */
+async function toggle(kind: 'like' | 'favorite') {
+  if (!post.value || busy.value) return
+
+  busy.value = true
+  const previous = { ...interactions.value }
+  const target = kind === 'like' ? !interactions.value.liked : !interactions.value.favorited
+
+  if (kind === 'like') {
+    interactions.value.liked = target
+    interactions.value.likeCount = Math.max(0, interactions.value.likeCount + (target ? 1 : -1))
+  } else {
+    interactions.value.favorited = target
+    interactions.value.favoriteCount = Math.max(
+      0,
+      interactions.value.favoriteCount + (target ? 1 : -1),
+    )
+  }
+
+  try {
+    interactions.value = await request<PostInteractions>(`/posts/${post.value.id}/${kind}`, {
+      method: target ? 'PUT' : 'DELETE',
+    })
+  } catch (e) {
+    interactions.value = previous
+    ElMessage.error((e as Error).message)
+  } finally {
+    busy.value = false
+  }
+}
+
+/* ---------- 评论 ---------- */
+function toggleEditor() {
+  editorOpen.value = !editorOpen.value
+}
+
+async function sendComment() {
+  const text = commentText.value.trim()
+
+  if (!text) {
+    ElMessage.error('评论不能为空')
+    return
+  }
+
+  sending.value = true
+  try {
+    await request(`/posts/${route.params.id}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({
+        content: text,
+        parentId: replyTo.value ? replyTo.value.id : undefined,
+      }),
+    })
+    commentText.value = ''
+    closeEditor()
+    await loadComments()
+    interactions.value.commentCount = comments.value.length
+  } catch (e) {
+    ElMessage.error((e as Error).message)
+  } finally {
+    sending.value = false
+  }
+}
+
+async function removeComment(comment: CommentDto) {
+  try {
+    await request(`/posts/${route.params.id}/comments/${comment.id}`, { method: 'DELETE' })
+    await loadComments()
+    interactions.value.commentCount = comments.value.length
+  } catch (e) {
+    ElMessage.error((e as Error).message)
+  }
 }
 
 async function remove() {
@@ -60,7 +179,20 @@ async function remove() {
   }
 }
 
-onMounted(load)
+function formatTime(iso: string) {
+  const date = new Date(iso)
+  const minutes = Math.floor((Date.now() - date.getTime()) / 60000)
+
+  if (minutes < 1) return '刚刚'
+  if (minutes < 60) return `${minutes} 分钟前`
+  if (minutes < 60 * 24) return `${Math.floor(minutes / 60)} 小时前`
+  return date.toLocaleDateString()
+}
+
+onMounted(async () => {
+  await load()
+  await Promise.all([loadInteractions(), loadComments()])
+})
 </script>
 
 <template>
@@ -104,9 +236,9 @@ onMounted(load)
         <p v-else class="no-image">这条帖子没有配图</p>
       </section>
 
-      <!-- 右侧：作者 + 正文 -->
+      <!-- 右侧：作者 / 正文 + 评论 / 底部互动栏 -->
       <section class="panel">
-        <header class="author">
+        <header class="head">
           <div class="avatar">{{ (post.authorName || '匿')[0] }}</div>
           <div class="who">
             <span class="name">{{ post.authorName || '匿名' }}</span>
@@ -115,15 +247,141 @@ onMounted(load)
           <el-button v-if="isMine" text type="danger" size="small" @click="remove">删除</el-button>
         </header>
 
-        <p class="content">{{ post.content }}</p>
+        <div class="scroll">
+          <p class="content">{{ post.content }}</p>
+          <p class="stamp">{{ new Date(post.createdAt).toLocaleString() }}</p>
 
-        <footer class="meta">
-          <span>{{ new Date(post.createdAt).toLocaleString() }}</span>
+          <el-divider class="divider" />
+
+          <p class="comments-title">共 {{ comments.length }} 条评论</p>
+
+          <p v-if="comments.length === 0" class="empty-comments">还没有评论，来说两句吧</p>
+
+          <ul v-else class="comments">
+            <li v-for="root in roots" :key="root.id" class="thread">
+              <div class="comment">
+                <span class="c-avatar">{{ (root.authorName || '匿')[0] }}</span>
+                <div class="c-body">
+                  <div class="c-top">
+                    <span class="c-author">{{ root.authorName || '匿名' }}</span>
+                    <span class="c-time">{{ formatTime(root.createdAt) }}</span>
+                    <button type="button" class="c-reply" @click="startReply(root)">回复</button>
+                    <el-button
+                      v-if="root.authorId === auth.userId || isMine"
+                      text
+                      type="danger"
+                      size="small"
+                      class="c-del"
+                      @click="removeComment(root)"
+                    >
+                      删除
+                    </el-button>
+                  </div>
+                  <p class="c-content">{{ root.content }}</p>
+                </div>
+              </div>
+
+              <ul v-if="repliesOf(root.id).length" class="replies">
+                <li v-for="reply in repliesOf(root.id)" :key="reply.id" class="comment reply">
+                  <span class="c-avatar small">{{ (reply.authorName || '匿')[0] }}</span>
+                  <div class="c-body">
+                    <div class="c-top">
+                      <span class="c-author">{{ reply.authorName || '匿名' }}</span>
+                      <span v-if="reply.replyToAuthorName || reply.parentAuthorName" class="c-to">
+                        回复 @{{ reply.replyToAuthorName || reply.parentAuthorName }}
+                      </span>
+                      <span class="c-time">{{ formatTime(reply.createdAt) }}</span>
+                      <button type="button" class="c-reply" @click="startReply(reply)">回复</button>
+                      <el-button
+                        v-if="reply.authorId === auth.userId || isMine"
+                        text
+                        type="danger"
+                        size="small"
+                        class="c-del"
+                        @click="removeComment(reply)"
+                      >
+                        删除
+                      </el-button>
+                    </div>
+                    <p class="c-content">{{ reply.content }}</p>
+                  </div>
+                </li>
+              </ul>
+            </li>
+          </ul>
+        </div>
+
+        <!-- 底部栏：左侧头像 + 说点什么，右侧互动图标 -->
+        <footer class="bar">
+          <button v-if="!editorOpen" type="button" class="trigger" @click="toggleEditor">
+            <span class="trigger-avatar">{{ (auth.name || '我')[0] }}</span>
+            <span class="trigger-text">说点什么…</span>
+          </button>
+
+          <div v-else class="editor">
+            <div v-if="replyTo" class="replying">
+              回复 @{{ replyTo.authorName || '匿名' }}
+              <button type="button" class="replying-cancel" @click="closeEditor">×</button>
+            </div>
+            <textarea
+              v-model="commentText"
+              class="editor-input"
+              rows="1"
+              maxlength="500"
+              :placeholder="replyTo ? `回复 @${replyTo.authorName || '匿名'}…` : '说点什么…'"
+              @keydown.ctrl.enter="sendComment"
+            />
+            <div class="editor-actions">
+              <button type="button" class="btn-send" :disabled="sending" @click="sendComment">
+                {{ sending ? '发送中…' : '发送' }}
+              </button>
+              <button type="button" class="btn-cancel" @click="closeEditor">取消</button>
+            </div>
+          </div>
+
+          <div v-if="!editorOpen" class="acts">
+            <button
+              type="button"
+              class="act"
+              :class="{ on: interactions.liked }"
+              :disabled="busy"
+              :aria-pressed="interactions.liked"
+              @click="toggle('like')"
+            >
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+                />
+              </svg>
+              <span class="count">{{ interactions.likeCount }}</span>
+            </button>
+
+            <button
+              type="button"
+              class="act star"
+              :class="{ on: interactions.favorited }"
+              :disabled="busy"
+              :aria-pressed="interactions.favorited"
+              @click="toggle('favorite')"
+            >
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"
+                />
+              </svg>
+              <span class="count">{{ interactions.favoriteCount }}</span>
+            </button>
+
+            <button type="button" class="act" :aria-expanded="editorOpen" @click="toggleEditor">
+              <svg class="ico bubble" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M12 3c4.97 0 9 3.36 9 7.5S16.97 18 12 18c-.86 0-1.69-.1-2.46-.29L5 20l1.1-3.3C4.16 15.3 3 13.05 3 10.5 3 6.36 7.03 3 12 3z"
+                />
+              </svg>
+              <span class="count">{{ interactions.commentCount }}</span>
+            </button>
+          </div>
         </footer>
-
-        <el-divider class="divider" />
-
-        <p class="placeholder">评论功能下一步上线，之后这里会显示所有爱宠人士的讨论。</p>
       </section>
     </div>
   </div>
@@ -131,9 +389,9 @@ onMounted(load)
 
 <style scoped>
 .page {
-  max-width: 1040px;
+  max-width: 1080px;
   margin: 0 auto;
-  padding: 16px 20px 48px;
+  padding: 16px 20px 32px;
 }
 .back {
   color: var(--color-muted-foreground, #475569);
@@ -142,20 +400,20 @@ onMounted(load)
   margin-top: 16px;
 }
 
-/* 小红书式：左图右文 */
 .sheet {
   display: flex;
   margin-top: 6px;
+  height: min(80vh, 680px);
   background: var(--color-surface, #fffdf9);
   border: 1px solid var(--color-border, #fed7aa);
   border-radius: 16px;
   overflow: hidden;
-  min-height: 520px;
 }
 
+/* ---------- 左：轮播 ---------- */
 .media {
   position: relative;
-  flex: 0 0 56%;
+  flex: 0 0 54%;
   background: #111;
   display: flex;
   align-items: center;
@@ -164,8 +422,6 @@ onMounted(load)
 .media.empty {
   background: var(--color-muted, #f3ede6);
 }
-
-/* 轮播：横向滚动 + 吸附，手动滑动/滚轮都行 */
 .track {
   display: flex;
   width: 100%;
@@ -185,7 +441,6 @@ onMounted(load)
   scroll-snap-align: center;
   background: #111;
 }
-
 .nav {
   position: absolute;
   top: 50%;
@@ -212,7 +467,6 @@ onMounted(load)
 .next {
   right: 12px;
 }
-
 .counter {
   position: absolute;
   right: 12px;
@@ -223,7 +477,6 @@ onMounted(load)
   color: #fff;
   font-size: 12px;
 }
-
 .dots {
   position: absolute;
   left: 50%;
@@ -241,40 +494,44 @@ onMounted(load)
 .dot.on {
   background: #fff;
 }
-
 .no-image {
   color: var(--color-muted-foreground, #475569);
   font-size: 13px;
 }
 
+/* ---------- 右：面板 ---------- */
 .panel {
   flex: 1;
-  padding: 20px 22px 24px;
-  text-align: left;
+  min-width: 0;
   display: flex;
   flex-direction: column;
+  height: 100%;
+  text-align: left;
 }
 
-.author {
+.head {
   display: flex;
   align-items: center;
   gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--color-border, #fed7aa);
 }
 .avatar {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   background: var(--color-primary, #f97316);
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
+  font-size: 15px;
 }
 .who {
   display: flex;
   flex-direction: column;
   flex: 1;
+  min-width: 0;
 }
 .name {
   font-weight: 600;
@@ -285,38 +542,305 @@ onMounted(load)
   color: var(--color-muted-foreground, #475569);
 }
 
+/* 正文 + 评论一起滚动 */
+.scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 18px 8px;
+}
+
 .content {
-  margin: 16px 0 0;
+  margin: 0;
   font-size: 15px;
   line-height: 1.85;
   white-space: pre-wrap;
   color: var(--color-foreground, #7c2d12);
 }
-
-.meta {
-  margin-top: 14px;
+.stamp {
+  margin: 10px 0 0;
   font-size: 12px;
   color: var(--color-muted-foreground, #475569);
 }
-
 .divider {
-  margin: 18px 0 14px;
+  margin: 16px 0 12px;
 }
-
-.placeholder {
+.comments-title {
+  margin: 0 0 2px;
+  font-size: 12px;
+  color: var(--color-muted-foreground, #475569);
+}
+.empty-comments {
   margin: 0;
   font-size: 13px;
   color: var(--color-muted-foreground, #475569);
 }
+.comments {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.comment {
+  display: flex;
+  gap: 10px;
+  padding: 6px 0;
+}
+.thread + .thread {
+  margin-top: 14px;
+}
+.replies {
+  list-style: none;
+  margin: 6px 0 0 38px;
+  padding: 0;
+  border-left: 2px solid rgba(254, 215, 170, 0.7);
+}
+.reply {
+  padding: 4px 0 4px 10px;
+}
+.reply + .reply {
+  margin-top: 6px;
+}
+.c-avatar.small {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+}
+.c-reply {
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin-left: 8px;
+  font-size: 12px;
+  color: #9ca3af;
+  cursor: pointer;
+}
+.c-reply:hover {
+  color: var(--color-primary, #f97316);
+}
+.c-to {
+  font-size: 12px;
+  color: var(--color-primary, #f97316);
+}
+.replying {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--color-primary, #f97316);
+}
+.replying-cancel {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: #9ca3af;
+  font-size: 14px;
+  line-height: 1;
+}
+.c-avatar {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #fde68a;
+  color: #92400e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+}
+.c-body {
+  flex: 1;
+  min-width: 0;
+}
+.c-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.c-author {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-foreground, #9a3412);
+}
+.c-time {
+  font-size: 12px;
+  color: var(--color-muted-foreground, #475569);
+}
+.c-del {
+  margin-left: auto;
+}
+.c-content {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
 
-/* 窄屏：上下堆叠，图片区固定高度 */
-@media (max-width: 820px) {
+/* 评论输入区：展开在底栏上方 */
+/* ---- 底部栏 ---- */
+.bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--color-border, #fed7aa);
+  background: #fff;
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 14px 0 6px;
+  border: none;
+  border-radius: 999px;
+  background: #f4f4f5;
+  color: #9ca3af;
+  font-size: 14px;
+  cursor: text;
+  text-align: left;
+}
+.trigger:hover {
+  background: #ededee;
+}
+.trigger-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-primary, #f97316);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  flex: 0 0 28px;
+}
+.trigger-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.acts {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex: 0 0 auto;
+}
+.act {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  padding: 4px 2px;
+  font-size: 15px;
+  color: #374151;
+  cursor: pointer;
+  transition: transform 140ms ease-out;
+}
+.act:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.act:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+.ico {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
+.act.on {
+  color: #fe2c55;
+}
+.act.on .ico {
+  fill: #fe2c55;
+  stroke: #fe2c55;
+}
+.act.star.on {
+  color: #f5a623;
+}
+.act.star.on .ico {
+  fill: #f5a623;
+  stroke: #f5a623;
+}
+.count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- 评论输入 ---- */
+.editor {
+  flex: 1;
+  min-width: 0;
+}
+.editor-input {
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  border: none;
+  outline: none;
+  border-radius: 999px;
+  background: #f4f4f5;
+  padding: 12px 20px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #374151;
+}
+.editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+.btn-send {
+  border: none;
+  border-radius: 999px;
+  padding: 8px 22px;
+  background: #fe2c55;
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+}
+.btn-send:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+.btn-cancel {
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  padding: 8px 22px;
+  background: #fff;
+  color: #6b7280;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+/* 窄屏：上下堆叠 */
+@media (max-width: 860px) {
   .sheet {
     flex-direction: column;
+    height: auto;
   }
   .media {
     flex: none;
     height: 320px;
+  }
+  .panel {
+    height: auto;
+  }
+  .scroll {
+    max-height: 46vh;
   }
 }
 </style>

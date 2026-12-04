@@ -88,7 +88,11 @@ onMounted(loadFirstPage)
             <p class="content">{{ post.content }}</p>
             <div class="meta">
               <span class="author">{{ post.authorName || '匿名' }}</span>
-              <span class="time">{{ formatTime(post.createdAt) }}</span>
+              <span class="stats">
+                <span>♡ {{ post.likeCount }}</span>
+                <span>☆ {{ post.favoriteCount }}</span>
+                <span class="time">{{ formatTime(post.createdAt) }}</span>
+              </span>
             </div>
           </div>
         </el-card>
@@ -156,9 +160,15 @@ onMounted(loadFirstPage)
 }
 .meta {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   font-size: 12px;
   color: var(--color-muted-foreground, #475569);
+}
+.stats {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 .more {
   text-align: center;
