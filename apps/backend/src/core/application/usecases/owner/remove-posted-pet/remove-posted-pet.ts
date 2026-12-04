@@ -1,12 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { NotFoundError, UnauthorizedError } from '../../../../domain/errors';
 import PetRepository, {
   PET_REPOSITORY,
 } from '../../../repositories/pet.repository';
 import UserRepository, {
   USER_REPOSITORY,
 } from '../../../repositories/user.repository';
-import { UnauthorizedError } from '../../../../domain/errors/unauthorized.error';
-import { NotFoundError } from '../../../../domain/errors/not-found.error';
+import AdoptionRequestRepository, {
+  ADOPTION_REQUEST_REPOSITORY,
+} from '../../../repositories/adoption-request.repository';
 
 type Input = {
   id: string;
@@ -17,6 +19,8 @@ export default class RemovePostedPet {
   constructor(
     @Inject(PET_REPOSITORY) private readonly petRepository: PetRepository,
     @Inject(USER_REPOSITORY) private readonly userRepository: UserRepository,
+    @Inject(ADOPTION_REQUEST_REPOSITORY)
+    private readonly adoptionRequestRepository: AdoptionRequestRepository,
   ) {}
 
   async execute({ id: petId }: Input, ownerId: string) {
@@ -34,5 +38,14 @@ export default class RemovePostedPet {
     // 软删除：标记 removed，已有申请仍可解析（ADR-0003）；已领养的不允许撤下（ADR-0007）
     pet.markRemoved();
     await this.petRepository.store(pet);
+
+    // CONTEXT.md: 撤下发布时，这只宠物下所有 pending 申请以 pet_removed 结束
+    const pending =
+      await this.adoptionRequestRepository.getPendingByPetId(pet.id);
+
+    for (const request of pending) {
+      request.deny('pet_removed');
+      await this.adoptionRequestRepository.store(request);
+    }
   }
 }

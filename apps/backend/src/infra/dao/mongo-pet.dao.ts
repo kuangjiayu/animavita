@@ -12,6 +12,9 @@ import { toPetDto } from '../../core/application/dto/to-pet-dto';
 
 export const RADIUS_OF_EARTH = 63781; // km
 
+/** 附近列表最多返回多少条，避免地理位置查询在数据量大时返回全量 */
+const MAX_NEAR_PETS = 50;
+
 @Injectable()
 export class MongoPetDAO implements PetDao {
   constructor(
@@ -35,7 +38,8 @@ export class MongoPetDAO implements PetDao {
         },
       })
       .where('user')
-      .ne(adopterId);
+      .ne(adopterId)
+      .limit(MAX_NEAR_PETS);
 
     if (excludePetIds.length > 0) {
       query.where('_id').nin(excludePetIds);
