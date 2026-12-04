@@ -40,7 +40,14 @@ export const useAuth = defineStore('auth', () => {
     applySession(data)
   }
 
-  function signOut() {
+  async function signOut() {
+    // 先让服务端撤销会话（删除 session、使 refreshToken 失效），再清本地
+    try {
+      await request('/auth/logout')
+    } catch {
+      // 网络失败也要让本地登出，否则用户被困住
+    }
+
     token.value = ''
     name.value = ''
     role.value = ''
