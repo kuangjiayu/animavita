@@ -4,6 +4,9 @@ export type PostDto = {
   authorName: string;
   content: string;
   images: string[];
+  likeCount: number;
+  favoriteCount: number;
+  commentCount: number;
   createdAt: string;
 };
 
@@ -12,4 +15,10 @@ export type PostFeed = {
   nextCursor: string | null;
 };
 
-export type PostLike = Omit<PostDto, 'authorName'>;
+export type PostInteractions = {
+  liked: boolean;
+  favorited: boolean;
+  likeCount: number;
+  favoriteCount: number;
+  commentCount: number;
+};

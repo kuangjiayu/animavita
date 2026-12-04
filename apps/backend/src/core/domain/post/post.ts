@@ -8,6 +8,9 @@ type Attributes = {
   authorId: string;
   content: string;
   images?: string[];
+  likeCount?: number;
+  favoriteCount?: number;
+  commentCount?: number;
   createdAt?: Date;
 };
 
@@ -19,6 +22,9 @@ export default class Post {
   readonly id: string;
   readonly authorId: string;
   readonly createdAt: Date;
+  readonly likeCount: number;
+  readonly favoriteCount: number;
+  readonly commentCount: number;
   private _content: string;
   private _images: string[];
 
@@ -26,6 +32,9 @@ export default class Post {
     this.id = attributes.id ?? '';
     this.authorId = attributes.authorId;
     this.createdAt = attributes.createdAt ?? new Date();
+    this.likeCount = attributes.likeCount ?? 0;
+    this.favoriteCount = attributes.favoriteCount ?? 0;
+    this.commentCount = attributes.commentCount ?? 0;
     this._content = Post.validateContent(attributes.content);
     this._images = Post.validateImages(attributes.images ?? []);
   }

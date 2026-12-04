@@ -24,6 +24,9 @@ export default class MongoPostRepository implements PostRepository {
       authorId: document.authorId.toString(),
       content: document.content,
       images: document.images,
+      likeCount: document.likeCount ?? 0,
+      favoriteCount: document.favoriteCount ?? 0,
+      commentCount: document.commentCount ?? 0,
       createdAt: new Date(document.createdAt as unknown as string),
     });
   }
@@ -45,6 +48,24 @@ export default class MongoPostRepository implements PostRepository {
     });
 
     return { id: document.id };
+  }
+
+  async incrementStats(
+    id: string,
+    delta: { likes?: number; favorites?: number; comments?: number },
+  ): Promise<void> {
+    if (!isValidObjectId(id)) return;
+
+    const inc: Record<string, number> = {};
+
+    if (delta.likes) inc.likeCount = delta.likes;
+    if (delta.favorites) inc.favoriteCount = delta.favorites;
+    if (delta.comments) inc.commentCount = delta.comments;
+
+    if (Object.keys(inc).length === 0) return;
+
+    // 原子自增：并发点赞不会互相覆盖（读-改-写会）
+    await this.postModel.updateOne({ _id: id }, { $inc: inc });
   }
 
   async remove(id: string): Promise<void> {

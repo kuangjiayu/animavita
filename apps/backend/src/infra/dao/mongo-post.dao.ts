@@ -23,6 +23,9 @@ export default class MongoPostDao implements PostDao {
       authorName: author?.name ?? '',
       content: document.content,
       images: document.images ?? [],
+      likeCount: document.likeCount ?? 0,
+      favoriteCount: document.favoriteCount ?? 0,
+      commentCount: document.commentCount ?? 0,
       createdAt: new Date(document.createdAt as unknown as string).toISOString(),
     };
   }

@@ -12,6 +12,15 @@ export class MongoPost {
 
   @Prop({ required: true, type: Types.ObjectId, ref: MongoUser.name, index: true })
   authorId: Types.ObjectId;
+
+  @Prop({ default: 0 })
+  likeCount: number;
+
+  @Prop({ default: 0 })
+  favoriteCount: number;
+
+  @Prop({ default: 0 })
+  commentCount: number;
 }
 
 export type PostDocument = HydratedDocument<MongoPost> &

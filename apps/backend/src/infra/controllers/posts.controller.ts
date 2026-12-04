@@ -5,6 +5,7 @@ import {
   Get,
   Param,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -14,6 +15,12 @@ import CreatePost from '../../core/application/usecases/community/create-post/cr
 import ListPosts from '../../core/application/usecases/community/list-posts/list-posts';
 import GetPost from '../../core/application/usecases/community/get-post/get-post';
 import DeletePost from '../../core/application/usecases/community/delete-post/delete-post';
+import SetPostLike from '../../core/application/usecases/community/set-post-like/set-post-like';
+import SetPostFavorite from '../../core/application/usecases/community/set-post-favorite/set-post-favorite';
+import GetPostInteractions from '../../core/application/usecases/community/get-post-interactions/get-post-interactions';
+import CreateComment from '../../core/application/usecases/community/create-comment/create-comment';
+import ListComments from '../../core/application/usecases/community/list-comments/list-comments';
+import DeleteComment from '../../core/application/usecases/community/delete-comment/delete-comment';
 
 type CreatePostBody = {
   content: string;
@@ -27,6 +34,12 @@ export class PostsController {
     private readonly listPosts: ListPosts,
     private readonly getPost: GetPost,
     private readonly deletePost: DeletePost,
+    private readonly setPostLike: SetPostLike,
+    private readonly setPostFavorite: SetPostFavorite,
+    private readonly getPostInteractions: GetPostInteractions,
+    private readonly createComment: CreateComment,
+    private readonly listComments: ListComments,
+    private readonly deleteComment: DeleteComment,
   ) {}
 
   @Post()
@@ -47,6 +60,63 @@ export class PostsController {
   @Get(':id')
   async detail(@Param('id') id: string) {
     return this.getPost.execute(id);
+  }
+
+  @Get(':id/interactions')
+  @UseGuards(AccessTokenGuard)
+  async interactions(@Param('id') id: string, @User() { sub: userId }: any) {
+    return this.getPostInteractions.execute(id, userId);
+  }
+
+  @Put(':id/like')
+  @UseGuards(AccessTokenGuard)
+  async like(@Param('id') id: string, @User() { sub: userId }: any) {
+    return this.setPostLike.execute({ postId: id, liked: true }, userId);
+  }
+
+  @Delete(':id/like')
+  @UseGuards(AccessTokenGuard)
+  async unlike(@Param('id') id: string, @User() { sub: userId }: any) {
+    return this.setPostLike.execute({ postId: id, liked: false }, userId);
+  }
+
+  @Put(':id/favorite')
+  @UseGuards(AccessTokenGuard)
+  async favorite(@Param('id') id: string, @User() { sub: userId }: any) {
+    return this.setPostFavorite.execute({ postId: id, favorited: true }, userId);
+  }
+
+  @Delete(':id/favorite')
+  @UseGuards(AccessTokenGuard)
+  async unfavorite(@Param('id') id: string, @User() { sub: userId }: any) {
+    return this.setPostFavorite.execute({ postId: id, favorited: false }, userId);
+  }
+
+  @Get(':id/comments')
+  async comments(@Param('id') id: string) {
+    return this.listComments.execute(id);
+  }
+
+  @Post(':id/comments')
+  @UseGuards(AccessTokenGuard)
+  async addComment(
+    @Param('id') id: string,
+    @Body() body: { content: string; parentId?: string },
+    @User() { sub: userId }: any,
+  ) {
+    return this.createComment.execute(
+      { postId: id, content: body.content, parentId: body.parentId },
+      userId,
+    );
+  }
+
+  @Delete(':id/comments/:commentId')
+  @UseGuards(AccessTokenGuard)
+  async removeComment(
+    @Param('commentId') commentId: string,
+    @User() { sub: userId }: any,
+  ) {
+    return this.deleteComment.execute(commentId, userId);
   }
 
   @Delete(':id')
