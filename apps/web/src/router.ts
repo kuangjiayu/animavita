@@ -9,6 +9,7 @@ import Community from './pages/Community.vue'
 import PostDetail from './pages/PostDetail.vue'
 import PostForm from './pages/PostForm.vue'
 import Notifications from './pages/Notifications.vue'
+import Favorites from './pages/Favorites.vue'
 import { useAuth } from './stores/auth'
 
 const router = createRouter({
@@ -17,6 +18,7 @@ const router = createRouter({
     { path: '/', redirect: '/pets' },
     { path: '/login', name: 'login', component: Login },
     { path: '/pets', name: 'pets', component: Pets },
+    { path: '/pets/favorites', name: 'favorites', component: Favorites },
     { path: '/pets/new', name: 'pet-new', component: PetForm },
     { path: '/pets/:id', name: 'pet-detail', component: PetDetail },
     { path: '/requests', name: 'requests', component: Requests },

@@ -32,6 +32,39 @@ async function load() {
 }
 
 const applied = ref(false)
+const favorited = ref(false)
+const favoriting = ref(false)
+
+async function loadFavorite() {
+  if (!pet.value || isOwner.value) return
+
+  try {
+    const data = await request<{ favorited: boolean }>(`/pets/${pet.value.id}/favorite`)
+    favorited.value = data.favorited
+  } catch {
+    // 未登录等情况静默处理，不影响详情展示
+  }
+}
+
+async function toggleFavorite() {
+  if (!pet.value || favoriting.value) return
+
+  const target = !favorited.value
+  favorited.value = target
+  favoriting.value = true
+
+  try {
+    await request(`/pets/${pet.value.id}/favorite`, {
+      method: target ? 'PUT' : 'DELETE',
+    })
+    ElMessage.success(target ? '已加入收藏' : '已取消收藏')
+  } catch (e) {
+    favorited.value = !target
+    ElMessage.error((e as Error).message)
+  } finally {
+    favoriting.value = false
+  }
+}
 
 async function apply() {
   if (!pet.value) return
@@ -44,7 +77,10 @@ async function apply() {
   }
 }
 
-onMounted(load)
+onMounted(async () => {
+  await load()
+  await loadFavorite()
+})
 </script>
 
 <template>
@@ -83,6 +119,14 @@ onMounted(load)
               @click="apply"
             >
               {{ applied ? '已申请' : '申请领养' }}
+            </el-button>
+            <el-button
+              v-if="!isOwner"
+              size="large"
+              :loading="favoriting"
+              @click="toggleFavorite"
+            >
+              {{ favorited ? '❤ 已收藏' : '♡ 收藏' }}
             </el-button>
             <span v-else-if="isOwner" class="own-tip">这是你发布的宠物</span>
             <span v-else class="own-tip">
