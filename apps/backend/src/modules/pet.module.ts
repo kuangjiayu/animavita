@@ -13,9 +13,24 @@ import GetMyAdoptionRequests from '../core/application/usecases/common/get-my-ad
 import CancelAdoptionRequest from '../core/application/usecases/adopter/cancel-adoption-request/cancel-adoption-request';
 import DenyAdoptionRequest from '../core/application/usecases/owner/deny-adoption-request/deny-adoption-request';
 import AcceptAdoptionRequest from '../core/application/usecases/owner/accept-adoption-request/accept-adoption-request';
+import SetPetFavorite from '../core/application/usecases/adopter/set-pet-favorite/set-pet-favorite';
+import ListFavoritePets from '../core/application/usecases/adopter/list-favorite-pets/list-favorite-pets';
+import GetPetFavorite from '../core/application/usecases/adopter/get-pet-favorite/get-pet-favorite';
+import { MongooseModule } from '@nestjs/mongoose';
+import {
+  MongoPetFavorite,
+  PetFavoriteSchema,
+} from '../infra/mongo/schemas/pet-favorite.schema';
+import MongoPetFavoriteRepository from '../infra/repositories/mongo-pet-favorite.repository';
+import { PET_FAVORITE_REPOSITORY } from '../core/application/repositories/pet-favorite.repository';
 
 @Module({
-  imports: [UserModule],
+  imports: [
+    UserModule,
+    MongooseModule.forFeature([
+      { name: MongoPetFavorite.name, schema: PetFavoriteSchema },
+    ]),
+  ],
   controllers: [PetsController, AdoptionRequestsController],
   providers: [
     PostPetForAdoption,
@@ -29,6 +44,10 @@ import AcceptAdoptionRequest from '../core/application/usecases/owner/accept-ado
     DenyAdoptionRequest,
     AcceptAdoptionRequest,
     CancelAdoptionRequest,
+    SetPetFavorite,
+    ListFavoritePets,
+    GetPetFavorite,
+    { provide: PET_FAVORITE_REPOSITORY, useClass: MongoPetFavoriteRepository },
   ],
 })
 export class PetModule {}

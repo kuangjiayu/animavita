@@ -1,23 +1,32 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { EntityError } from '../../../../domain/errors';
 import { UserService } from '../../../../../user/user.service';
 import { UserRepository } from '../../../../../user/repositories/user-repository.interface';
-import { PET_DAO, PetDao } from '../../../dao/pet.dao';
+import { PET_DAO, PetDao, PetFilters } from '../../../dao/pet.dao';
 import {
   ADOPTION_REQUEST_DAO,
   AdoptionRequestDao,
 } from '../../../dao/adoption-request.dao';
+import PetSize from '../../../../domain/pet/size/size';
+import PetMaturity from '../../../../domain/pet/maturity/maturity';
+import PetGender from '../../../../domain/pet/gender/gender';
+import PetType from '../../../../domain/pet/type/type';
+import { EntityError } from '../../../../domain/errors';
 
 type Input = {
   radius: number;
   adopterId: string;
+  size?: string;
+  maturity?: string;
+  gender?: string;
+  type?: string;
 };
 
 @Injectable()
 export default class FindNearestPets {
   constructor(
     @Inject(PET_DAO) private readonly petDAO: PetDao,
-    @Inject(UserService) private readonly userService: UserRepository,
+    private readonly userService: UserService,
+    private readonly userRepository: UserRepository,
     @Inject(ADOPTION_REQUEST_DAO)
     private readonly adoptionRequestDao: AdoptionRequestDao,
   ) {}
@@ -38,8 +47,25 @@ export default class FindNearestPets {
       adopterId: adopter.id,
       coordinates: adopter.location,
       excludePetIds: requestedPetIds,
+      filters: this.buildFilters(input),
     });
 
     return pets;
+  }
+
+  /**
+   * 非法枚举交给领域值对象校验，抛 EntityError（422）。
+   * 这样前端传 size=huge 会得到明确报错，而不是被静默忽略。
+   */
+  private buildFilters(input: Input): PetFilters {
+    const filters: PetFilters = {};
+
+    if (input.size) filters.size = new PetSize(input.size).getValue();
+    if (input.maturity)
+      filters.maturity = new PetMaturity(input.maturity).getValue();
+    if (input.gender) filters.gender = new PetGender(input.gender).getValue();
+    if (input.type) filters.type = new PetType(input.type).getValue();
+
+    return filters;
   }
 }

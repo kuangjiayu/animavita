@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -20,6 +21,9 @@ import RemovePostedPet from '../../core/application/usecases/owner/remove-posted
 import GetMyPets from '../../core/application/usecases/owner/get-my-pets/get-my-pets';
 import GetPet from '../../core/application/usecases/owner/get-pet/get-pet';
 import RequestPetAdoption from '../../core/application/usecases/adopter/request-pet-adoption/request-pet-adoption';
+import SetPetFavorite from '../../core/application/usecases/adopter/set-pet-favorite/set-pet-favorite';
+import ListFavoritePets from '../../core/application/usecases/adopter/list-favorite-pets/list-favorite-pets';
+import GetPetFavorite from '../../core/application/usecases/adopter/get-pet-favorite/get-pet-favorite';
 
 @Controller('api/v1/pets')
 export class PetsController {
@@ -31,6 +35,9 @@ export class PetsController {
     private readonly getMyPets: GetMyPets,
     private readonly getPet: GetPet,
     private readonly requestPetAdoption: RequestPetAdoption,
+    private readonly setPetFavorite: SetPetFavorite,
+    private readonly listFavoritePets: ListFavoritePets,
+    private readonly getPetFavorite: GetPetFavorite,
   ) {}
 
   @Post()
@@ -67,12 +74,56 @@ export class PetsController {
   }
 
   @UseGuards(AccessTokenGuard)
+  @Get('favorites')
+  async favorites(@User() { sub: userId }: JwtPayload) {
+    return this.listFavoritePets.execute(userId);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Get(':id/favorite')
+  async favoriteState(
+    @Param('id') id: string,
+    @User() { sub: userId }: JwtPayload,
+  ) {
+    return this.getPetFavorite.execute(id, userId);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Put(':id/favorite')
+  async favorite(@Param('id') id: string, @User() { sub: userId }: JwtPayload) {
+    return this.setPetFavorite.execute({ petId: id, favorited: true }, userId);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Delete(':id/favorite')
+  async unfavorite(
+    @Param('id') id: string,
+    @User() { sub: userId }: JwtPayload,
+  ) {
+    return this.setPetFavorite.execute({ petId: id, favorited: false }, userId);
+  }
+
+  @UseGuards(AccessTokenGuard)
   @Get('nearMe')
   async findNearMe(
     @User() { sub: userId }: JwtPayload,
-    @Query() { radius }: { radius: number },
+    @Query()
+    query: {
+      radius: number;
+      size?: string;
+      maturity?: string;
+      gender?: string;
+      type?: string;
+    },
   ) {
-    return await this.findNearestPets.execute({ radius, adopterId: userId });
+    return await this.findNearestPets.execute({
+      radius: query.radius,
+      adopterId: userId,
+      size: query.size,
+      maturity: query.maturity,
+      gender: query.gender,
+      type: query.type,
+    });
   }
 
   @UseGuards(AccessTokenGuard)
