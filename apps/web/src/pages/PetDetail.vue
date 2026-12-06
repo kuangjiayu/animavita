@@ -66,6 +66,26 @@ async function toggleFavorite() {
   }
 }
 
+const openingChat = ref(false)
+
+/** 立即沟通：先拿到（或创建）与发布人的会话，再进入聊天室 */
+async function startChat() {
+  if (!pet.value || openingChat.value) return
+
+  openingChat.value = true
+  try {
+    const { id } = await request<{ id: string }>('/chat/conversations', {
+      method: 'POST',
+      body: JSON.stringify({ petId: pet.value.id }),
+    })
+    router.push(`/chat/${id}`)
+  } catch (e) {
+    ElMessage.error((e as Error).message)
+  } finally {
+    openingChat.value = false
+  }
+}
+
 async function apply() {
   if (!pet.value) return
   try {
@@ -110,6 +130,14 @@ onMounted(async () => {
             <el-descriptions-item label="备注">{{ pet.observations || '—' }}</el-descriptions-item>
           </el-descriptions>
 
+          <div class="owner-row">
+            <span class="owner-avatar">{{ (pet.ownerName || '匿')[0] }}</span>
+            <div class="owner-info">
+              <span class="owner-name">{{ pet.ownerName || '匿名送养人' }}</span>
+              <span class="owner-tip">发布人</span>
+            </div>
+          </div>
+
           <div class="actions">
             <el-button
               v-if="!isOwner && pet.status === 'available'"
@@ -119,6 +147,15 @@ onMounted(async () => {
               @click="apply"
             >
               {{ applied ? '已申请' : '申请领养' }}
+            </el-button>
+            <el-button
+              v-if="!isOwner"
+              type="success"
+              size="large"
+              :loading="openingChat"
+              @click="startChat"
+            >
+              立即沟通
             </el-button>
             <el-button
               v-if="!isOwner"

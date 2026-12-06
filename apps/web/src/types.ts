@@ -11,6 +11,7 @@ export type Pet = {
 
 export type PetDetail = Pet & {
   ownerId: string
+  ownerName: string
   gender: string
   observations: string
 }

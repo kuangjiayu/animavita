@@ -27,6 +27,12 @@ export const useAuth = defineStore('auth', () => {
   function applySession(data: Session) {
     token.value = data.accessToken
     name.value = data.name
+
+    // 换账号时必须清掉上一次的角色缓存：
+    // role 有「有值就直接用」的短路，不清会让 adopter 登录后仍按 owner 的视角渲染页面。
+    role.value = ''
+    localStorage.removeItem('role')
+
     localStorage.setItem('token', data.accessToken)
     localStorage.setItem('name', data.name)
     // 刷新会话要用：refreshToken 换新 access token，sessionId 定位服务端会话

@@ -1,17 +1,30 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, watch } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../stores/auth'
 import { useNotifications } from '../stores/notifications'
+import { request } from '../api'
+import type { Conversation } from '../types/chat'
 
 const router = useRouter()
 const route = useRoute()
 const auth = useAuth()
 const notifications = useNotifications()
 
+const chatUnread = ref(0)
+
 function signOut() {
   auth.signOut()
   router.push('/login')
+}
+
+async function refreshChatUnread() {
+  try {
+    const list = await request<Conversation[]>('/chat/conversations')
+    chatUnread.value = list.reduce((sum, item) => sum + item.unreadCount, 0)
+  } catch {
+    // 未登录或网络失败时静默
+  }
 }
 
 // 未读数：进页面拉一次、切路由拉一次、每分钟拉一次（没有推送时的简单方案）
@@ -19,7 +32,11 @@ let timer: number | undefined
 
 onMounted(() => {
   notifications.refreshUnread()
-  timer = window.setInterval(() => notifications.refreshUnread(), 60000)
+  refreshChatUnread()
+  timer = window.setInterval(() => {
+    notifications.refreshUnread()
+    refreshChatUnread()
+  }, 60000)
 })
 
 onUnmounted(() => {
@@ -28,7 +45,10 @@ onUnmounted(() => {
 
 watch(
   () => route.fullPath,
-  () => notifications.refreshUnread(),
+  () => {
+    notifications.refreshUnread()
+    refreshChatUnread()
+  },
 )
 </script>
 
@@ -43,7 +63,18 @@ watch(
       <el-button text size="small" @click="router.push('/community')">社区</el-button>
       <el-button text size="small" @click="router.push('/requests')">我的申请</el-button>
 
-      <button type="button" class="bell" aria-label="消息" @click="router.push('/notifications')">
+      <button type="button" class="bell" aria-label="聊天" @click="router.push('/chat')">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M12 3c4.97 0 9 3.36 9 7.5S16.97 18 12 18c-.86 0-1.69-.1-2.46-.29L5 20l1.1-3.3C4.16 15.3 3 13.05 3 10.5 3 6.36 7.03 3 12 3z"
+          />
+        </svg>
+        <span v-if="chatUnread > 0" class="badge">
+          {{ chatUnread > 99 ? '99+' : chatUnread }}
+        </span>
+      </button>
+
+      <button type="button" class="bell" aria-label="通知" @click="router.push('/notifications')">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path
             d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 1 0-14 0v5l-1.6 1.6a1 1 0 0 0 .7 1.7h15.8a1 1 0 0 0 .7-1.7L19 16z"
