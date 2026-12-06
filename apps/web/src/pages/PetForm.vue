@@ -52,13 +52,28 @@ const rules: FormRules = {
   gender: [{ required: true, message: '请选择性别', trigger: 'change' }],
   maturity: [{ required: true, message: '请选择年龄段', trigger: 'change' }],
   size: [{ required: true, message: '请选择体型', trigger: 'change' }],
-
+  // 没有照片的领养信息几乎没人点开，前端也拦一道（服务端同样校验）
+  photo: [
+    {
+      validator: (
+        _rule: unknown,
+        value: string,
+        callback: (error?: Error) => void,
+      ) => (value ? callback() : callback(new Error('请上传至少一张宠物照片'))),
+      trigger: 'change',
+    },
+  ],
 }
 
 async function submit() {
   if (!formRef.value) return
   const valid = await formRef.value.validate().catch(() => false)
   if (!valid) return
+
+  if (!photo.value) {
+    ElMessage.error('请先上传一张宠物照片')
+    return
+  }
 
   loading.value = true
   try {
@@ -90,6 +105,12 @@ function goBack() {
   router.push('/pets')
 }
 
+/** 移除照片后立刻重新校验，让「必填」提示马上出现 */
+function removePhoto() {
+  photo.value = ''
+  formRef.value?.validateField('photo').catch(() => undefined)
+}
+
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
 /** 上传前的客户端预检：只做体验优化，真正的校验在服务端 */
@@ -118,6 +139,7 @@ async function uploadImage(options: UploadRequestOptions) {
   try {
     const { url } = await upload<{ url: string }>('/uploads/image', form)
     photo.value = assetUrl(url)
+    formRef.value?.validateField('photo').catch(() => undefined)
     ElMessage.success('图片已上传')
   } catch (e) {
     ElMessage.error((e as Error).message)
@@ -190,7 +212,7 @@ async function uploadImage(options: UploadRequestOptions) {
           </el-col>
 
           <el-col :span="24">
-            <el-form-item label="照片" prop="photo">
+            <el-form-item label="宠物照片" prop="photo">
               <el-upload
                 class="uploader"
                 :show-file-list="false"
@@ -205,7 +227,13 @@ async function uploadImage(options: UploadRequestOptions) {
                   <span class="hint">jpg / png / gif / webp，≤ 5MB</span>
                 </div>
               </el-upload>
-              <el-button v-if="photo" text type="danger" size="small" @click="photo = ''">
+              <el-button
+                v-if="photo"
+                text
+                type="danger"
+                size="small"
+                @click="removePhoto"
+              >
                 移除图片
               </el-button>
               <span v-if="uploading" class="uploading">上传中…</span>

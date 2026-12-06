@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Pet } from '../types'
+import { label } from '../utils/labels'
 
 const props = defineProps<{ pet: Pet }>()
 
@@ -26,8 +27,27 @@ function onKeydown(event: KeyboardEvent) {
     @keydown="onKeydown"
   >
     <div class="cover-wrap">
-      <el-image :src="pet.photos[0]" :alt="`${pet.name} 的照片`" fit="cover" class="cover" loading="lazy" />
-      <el-tag class="type-tag" effect="dark" round>{{ pet.type }}</el-tag>
+      <el-image
+        v-if="pet.photos[0]"
+        :src="pet.photos[0]"
+        :alt="`${pet.name} 的照片`"
+        fit="cover"
+        class="cover"
+        loading="lazy"
+      >
+        <!-- 图片挂了（地址失效/被删）也给个像样的占位，而不是一片 FAILED -->
+        <template #error>
+          <div class="cover-fallback">
+            <span class="fallback-icon">🐾</span>
+            <span>暂无图片</span>
+          </div>
+        </template>
+      </el-image>
+      <div v-else class="cover-fallback">
+        <span class="fallback-icon">🐾</span>
+        <span>暂无图片</span>
+      </div>
+      <el-tag class="type-tag" effect="dark" round>{{ label(pet.type) }}</el-tag>
       <el-tag
         v-if="pet.status !== 'available'"
         class="status-tag"
@@ -44,8 +64,10 @@ function onKeydown(event: KeyboardEvent) {
       <p class="pet-breed">{{ pet.breed }}</p>
 
       <div class="tags">
-        <el-tag size="small" type="success" effect="plain" round>{{ pet.maturity }}</el-tag>
-        <el-tag size="small" type="info" effect="plain" round>{{ pet.size }}</el-tag>
+        <el-tag size="small" type="success" effect="plain" round>
+          {{ label(pet.maturity) }}
+        </el-tag>
+        <el-tag size="small" type="info" effect="plain" round>{{ label(pet.size) }}</el-tag>
       </div>
 
       <el-button type="primary" plain class="detail-btn" @click="emit('open', pet)">
@@ -106,5 +128,21 @@ function onKeydown(event: KeyboardEvent) {
 .detail-btn {
   width: 100%;
   border-radius: 8px;
+}
+.cover-fallback {
+  width: 100%;
+  height: 180px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #f6efe7;
+  color: #a8a29e;
+  font-size: 12px;
+}
+.fallback-icon {
+  font-size: 26px;
+  opacity: 0.7;
 }
 </style>
