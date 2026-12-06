@@ -56,6 +56,11 @@ export default class PostPetForAdoption {
       );
     }
 
+    // 没有照片的领养信息几乎没人会点开，直接拒绝
+    if (!input.photos || input.photos.length === 0) {
+      throw new EntityError('At least one photo is required');
+    }
+
     const petAttributes = {
       ...input,
       ownerId: owner.id,
