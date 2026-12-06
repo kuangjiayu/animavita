@@ -1,15 +1,21 @@
 import GetPet from './get-pet';
 import PetRepository from '../../../repositories/pet.repository';
+import UserRepository from '../../../repositories/user.repository';
 import { Pet } from '../../../../domain/pet/pet';
 import { NotFoundError } from '../../../../domain/errors';
 
 describe('GetPet', () => {
   let petRepository: { getById: jest.Mock };
+  let userRepository: { getById: jest.Mock };
   let useCase: GetPet;
 
   beforeEach(() => {
     petRepository = { getById: jest.fn() };
-    useCase = new GetPet(petRepository as unknown as PetRepository);
+    userRepository = { getById: jest.fn().mockResolvedValue(null) };
+    useCase = new GetPet(
+      petRepository as unknown as PetRepository,
+      userRepository as unknown as UserRepository,
+    );
   });
 
   it('returns the pet when found', async () => {
@@ -41,6 +47,7 @@ describe('GetPet', () => {
       observations: 'Friendly',
       photos: ['max.jpg'],
       status: 'available',
+      ownerName: '',
     });
   });
 

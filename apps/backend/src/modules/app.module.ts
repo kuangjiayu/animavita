@@ -7,6 +7,7 @@ import { PetModule } from './pet.module';
 import { GeolocationModule } from './geolocation.module';
 import { StorageModule } from './storage.module';
 import { CommunityModule } from './community.module';
+import { ChatModule } from './chat.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { CommunityModule } from './community.module';
     GeolocationModule,
     StorageModule,
     CommunityModule,
+    ChatModule,
   ],
   controllers: [],
   providers: [],

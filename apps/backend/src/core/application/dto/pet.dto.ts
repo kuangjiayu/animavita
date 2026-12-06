@@ -12,6 +12,9 @@ export type PetDto = {
   status: 'available' | 'adopted' | 'removed';
 };
 
+/** 详情页多返回发布人名字，方便先知道在跟谁聊 */
+export type PetDetailDto = PetDto & { ownerName: string };
+
 export type NearPet = PetDto & {
   location: {
     longitude: number;
