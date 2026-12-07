@@ -39,6 +39,8 @@ import DeletePost from '../core/application/usecases/community/delete-post/delet
 import SetPostLike from '../core/application/usecases/community/set-post-like/set-post-like';
 import SetPostFavorite from '../core/application/usecases/community/set-post-favorite/set-post-favorite';
 import GetPostInteractions from '../core/application/usecases/community/get-post-interactions/get-post-interactions';
+import ListLikedPosts from '../core/application/usecases/community/list-liked-posts/list-liked-posts';
+import ListFavoritedPosts from '../core/application/usecases/community/list-favorited-posts/list-favorited-posts';
 import CreateComment from '../core/application/usecases/community/create-comment/create-comment';
 import ListComments from '../core/application/usecases/community/list-comments/list-comments';
 import DeleteComment from '../core/application/usecases/community/delete-comment/delete-comment';
@@ -68,6 +70,8 @@ import NotificationService from '../core/application/services/notification.servi
     SetPostLike,
     SetPostFavorite,
     GetPostInteractions,
+    ListLikedPosts,
+    ListFavoritedPosts,
     CreateComment,
     ListComments,
     DeleteComment,

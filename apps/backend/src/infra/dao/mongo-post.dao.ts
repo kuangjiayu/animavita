@@ -62,6 +62,25 @@ export default class MongoPostDao implements PostDao {
     };
   }
 
+  async getByIds(ids: string[]): Promise<PostDto[]> {
+    const valid = ids.filter((id) => isValidObjectId(id));
+
+    if (valid.length === 0) return [];
+
+    const documents = await this.postModel
+      .find({ _id: { $in: valid } })
+      .populate('authorId', 'name')
+      .exec();
+
+    const byId = new Map(documents.map((document) => [document.id, document]));
+
+    // 保持「点赞/收藏」时的顺序
+    return ids
+      .map((id) => byId.get(id))
+      .filter((document) => Boolean(document))
+      .map((document) => this.toDto(document));
+  }
+
   async getById(id: string): Promise<PostDto | null> {
     if (!isValidObjectId(id)) return null;
 

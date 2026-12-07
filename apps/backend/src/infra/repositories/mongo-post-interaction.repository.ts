@@ -97,6 +97,29 @@ export default class MongoPostInteractionRepository
     ]);
   }
 
+  private async listPostIds(
+    model: Model<PostLikeDocument | PostFavoriteDocument>,
+    userId: string,
+  ): Promise<string[]> {
+    if (!isValidObjectId(userId)) return [];
+
+    const documents = await model
+      .find({ userId: new Types.ObjectId(userId) })
+      .sort({ createdAt: -1 })
+      .select('postId')
+      .lean();
+
+    return documents.map((document) => document.postId.toString());
+  }
+
+  listLikedPostIds(userId: string) {
+    return this.listPostIds(this.likeModel, userId);
+  }
+
+  listFavoritedPostIds(userId: string) {
+    return this.listPostIds(this.favoriteModel, userId);
+  }
+
   hasLiked(postId: string, userId: string) {
     return this.exists(this.likeModel, postId, userId);
   }

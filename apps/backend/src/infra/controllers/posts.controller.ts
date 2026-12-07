@@ -9,6 +9,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { JwtPayload } from '../../auth/strategies/accessToken.strategy';
 import { User } from '../../decorators/user.decorator';
 import { AccessTokenGuard } from '../../guards/accessToken.guard';
 import CreatePost from '../../core/application/usecases/community/create-post/create-post';
@@ -18,6 +19,8 @@ import DeletePost from '../../core/application/usecases/community/delete-post/de
 import SetPostLike from '../../core/application/usecases/community/set-post-like/set-post-like';
 import SetPostFavorite from '../../core/application/usecases/community/set-post-favorite/set-post-favorite';
 import GetPostInteractions from '../../core/application/usecases/community/get-post-interactions/get-post-interactions';
+import ListLikedPosts from '../../core/application/usecases/community/list-liked-posts/list-liked-posts';
+import ListFavoritedPosts from '../../core/application/usecases/community/list-favorited-posts/list-favorited-posts';
 import CreateComment from '../../core/application/usecases/community/create-comment/create-comment';
 import ListComments from '../../core/application/usecases/community/list-comments/list-comments';
 import DeleteComment from '../../core/application/usecases/community/delete-comment/delete-comment';
@@ -37,6 +40,8 @@ export class PostsController {
     private readonly setPostLike: SetPostLike,
     private readonly setPostFavorite: SetPostFavorite,
     private readonly getPostInteractions: GetPostInteractions,
+    private readonly listLikedPosts: ListLikedPosts,
+    private readonly listFavoritedPosts: ListFavoritedPosts,
     private readonly createComment: CreateComment,
     private readonly listComments: ListComments,
     private readonly deleteComment: DeleteComment,
@@ -55,6 +60,19 @@ export class PostsController {
   @Get()
   async list(@Query('cursor') cursor?: string, @Query('limit') limit?: string) {
     return this.listPosts.execute({ cursor, limit: Number(limit) });
+  }
+
+  /** 我点赞过的帖子（必须注册在 :id 之前，否则会被当成 id） */
+  @Get('liked')
+  @UseGuards(AccessTokenGuard)
+  async liked(@User() { sub: userId }: JwtPayload) {
+    return this.listLikedPosts.execute(userId);
+  }
+
+  @Get('favorited')
+  @UseGuards(AccessTokenGuard)
+  async favorited(@User() { sub: userId }: JwtPayload) {
+    return this.listFavoritedPosts.execute(userId);
   }
 
   @Get(':id')

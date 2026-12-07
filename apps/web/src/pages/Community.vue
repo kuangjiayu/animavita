@@ -1,26 +1,46 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { request, assetUrl } from '../api'
 import { useAsync } from '../composables/useAsync'
 import AppHeader from '../components/AppHeader.vue'
 import type { Post, PostFeed } from '../types/post'
 
+type Tab = 'all' | 'liked' | 'favorited'
+
 const router = useRouter()
 const posts = ref<Post[]>([])
 const nextCursor = ref<string | null>(null)
 const loadingMore = ref(false)
+const tab = ref<Tab>('all')
 
-// 首页：用 useAsync 管三态，但数据要跨页追加，所以自己维护数组
-const { loading, error, run: loadFirstPage } = useAsync<PostFeed>(async () => {
-  const feed = await request<PostFeed>('/posts?limit=12')
-  posts.value = feed.items
-  nextCursor.value = feed.nextCursor
-  return feed
-})
+const emptyText: Record<Tab, string> = {
+  all: '还没有人发帖，来做第一个吧',
+  liked: '还没有点赞过任何帖子',
+  favorited: '还没有收藏过任何帖子',
+}
+
+/** 三个标签对应三个数据源：信息流走游标分页，点赞/收藏是两个独立列表 */
+const { loading, error, run: loadFirstPage } = useAsync<PostFeed | Post[]>(
+  async () => {
+    if (tab.value === 'all') {
+      const feed = await request<PostFeed>('/posts?limit=12')
+      posts.value = feed.items
+      nextCursor.value = feed.nextCursor
+      return feed
+    }
+
+    const list = await request<Post[]>(
+      tab.value === 'liked' ? '/posts/liked' : '/posts/favorited',
+    )
+    posts.value = list
+    nextCursor.value = null // 点赞/收藏列表一次返回，不分页
+    return list
+  },
+)
 
 async function loadMore() {
-  if (!nextCursor.value || loadingMore.value) return
+  if (tab.value !== 'all' || !nextCursor.value || loadingMore.value) return
 
   loadingMore.value = true
   try {
@@ -44,6 +64,9 @@ function formatTime(iso: string) {
   return date.toLocaleDateString()
 }
 
+// 切换标签就重新拉对应数据源
+watch(tab, () => loadFirstPage())
+
 onMounted(loadFirstPage)
 </script>
 
@@ -58,11 +81,18 @@ onMounted(loadFirstPage)
       <el-button type="primary" @click="router.push('/community/new')">发帖</el-button>
     </div>
 
+    <!-- 三个标签：信息流 / 我点赞过 / 我收藏过 -->
+    <el-radio-group v-model="tab" class="tabs">
+      <el-radio-button value="all">全部</el-radio-button>
+      <el-radio-button value="liked">我的点赞</el-radio-button>
+      <el-radio-button value="favorited">我的收藏</el-radio-button>
+    </el-radio-group>
+
     <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" class="mt" />
 
     <el-skeleton v-else-if="loading" :rows="6" animated class="mt" />
 
-    <el-empty v-else-if="posts.length === 0" description="还没有人发帖，来做第一个吧" class="mt" />
+    <el-empty v-else-if="posts.length === 0" :description="emptyText[tab]" class="mt" />
 
     <el-row v-else :gutter="16" class="mt">
       <el-col v-for="post in posts" :key="post.id" :xs="24" :sm="12" :md="8">
@@ -125,6 +155,9 @@ onMounted(loadFirstPage)
   margin: 4px 0 0;
   font-size: 13px;
   color: var(--color-muted-foreground, #475569);
+}
+.tabs {
+  margin-top: 16px;
 }
 .mt {
   margin-top: 20px;

@@ -11,4 +11,8 @@ export default interface PostInteractionRepository {
   removeByPost(postId: string): Promise<void>;
   hasLiked(postId: string, userId: string): Promise<boolean>;
   hasFavorited(postId: string, userId: string): Promise<boolean>;
+  /** 我点赞过的帖子 id，按点赞时间倒序 */
+  listLikedPostIds(userId: string): Promise<string[]>;
+  /** 我收藏过的帖子 id，按收藏时间倒序 */
+  listFavoritedPostIds(userId: string): Promise<string[]>;
 }
