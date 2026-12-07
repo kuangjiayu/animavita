@@ -27,8 +27,15 @@ export class ChatController {
 
   /** 宠物详情页「立即沟通」：拿到或创建会话 */
   @Post('conversations')
-  async open(@Body() body: { petId: string }, @User() { sub }: JwtPayload) {
-    return this.openConversation.execute(body.petId, sub);
+  async open(
+    @Body() body: { petId: string; adopterId?: string },
+    @User() { sub }: JwtPayload,
+  ) {
+    // owner 通过审批视图发起时要指定申请人，adopter 自己发起时不需要
+    return this.openConversation.execute(
+      { petId: body.petId, adopterId: body.adopterId },
+      sub,
+    );
   }
 
   @Get('conversations')
