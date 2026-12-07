@@ -27,8 +27,8 @@ describe('PetCard', () => {
 
     expect(wrapper.text()).toContain('Luna')
     expect(wrapper.text()).toContain('Border Collie')
-    expect(wrapper.text()).toContain('dog')
-    expect(wrapper.text()).toContain('young')
+    expect(wrapper.text()).toContain('狗')
+    expect(wrapper.text()).toContain('青年')
   })
 
   it('点击「查看详情」时把整只宠物抛给父组件', async () => {

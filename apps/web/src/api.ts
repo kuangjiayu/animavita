@@ -81,12 +81,23 @@ export async function request<T>(
   // 只有"带着 token 却被拒"才算会话失效；登录接口的 401 是密码错，不该跳转
   const carriesToken = Boolean((headers as Record<string, string>).Authorization)
 
-  if (res.status === 401 && carriesToken && !retried) {
-    try {
-      await refreshOnce()
-      // 换到新 token 后重放一次原请求（retried=true 防止无限循环）
-      return await request<T>(path, init, true)
-    } catch {
+  if (res.status === 401 && carriesToken) {
+    if (!retried) {
+      let refreshed = false
+      try {
+        await refreshOnce()
+        refreshed = true
+      } catch (e) {
+        // 只有「刷新被服务端拒绝」才说明会话真的失效；
+        // 网络抖动、超时这类失败不该把用户踢下线，交给调用方提示重试
+        if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+          onUnauthorized?.()
+        }
+      }
+      // 刷新成功才重放；重放放在 try 外，重放再失败不会被这里吞掉
+      if (refreshed) return await request<T>(path, init, true)
+    } else {
+      // 换过卡、重放仍是 401：新 token 也不被接受，会话确实失效了
       onUnauthorized?.()
     }
   }
