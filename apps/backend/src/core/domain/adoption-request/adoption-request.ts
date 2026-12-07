@@ -3,6 +3,9 @@ import AdoptionRequestStatus, {
 } from './status/status';
 import DenialReason, { DenialReasonType } from './denial-reason/denial-reason';
 import { ConflictError } from '../errors';
+import AdoptionQuestionnaire, {
+  QuestionnaireAttributes,
+} from './questionnaire/questionnaire';
 
 interface Attributes {
   id?: string;
@@ -10,6 +13,7 @@ interface Attributes {
   adopterId: string;
   status?: string;
   denialReason?: string;
+  questionnaire?: QuestionnaireAttributes | null;
 }
 
 export class AdoptionRequest {
@@ -18,6 +22,7 @@ export class AdoptionRequest {
   readonly adopterId: string;
   private _status: AdoptionRequestStatus;
   private _denialReason: DenialReason | null;
+  readonly questionnaire: AdoptionQuestionnaire | null;
 
   private constructor(attributes: Attributes) {
     this.id = attributes.id;
@@ -28,6 +33,9 @@ export class AdoptionRequest {
       : AdoptionRequestStatus.pending();
     this._denialReason = attributes.denialReason
       ? new DenialReason(attributes.denialReason)
+      : null;
+    this.questionnaire = attributes.questionnaire
+      ? new AdoptionQuestionnaire(attributes.questionnaire)
       : null;
   }
 

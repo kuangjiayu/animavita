@@ -6,6 +6,7 @@ import GetMyAdoptionRequests from '../../core/application/usecases/common/get-my
 import CancelAdoptionRequest from '../../core/application/usecases/adopter/cancel-adoption-request/cancel-adoption-request';
 import DenyAdoptionRequest from '../../core/application/usecases/owner/deny-adoption-request/deny-adoption-request';
 import AcceptAdoptionRequest from '../../core/application/usecases/owner/accept-adoption-request/accept-adoption-request';
+import GetAdoptionRequestDetail from '../../core/application/usecases/common/get-adoption-request-detail/get-adoption-request-detail';
 
 @Controller('api/v1/adoption-requests')
 export class AdoptionRequestsController {
@@ -14,12 +15,20 @@ export class AdoptionRequestsController {
     private readonly denyAdoptionRequest: DenyAdoptionRequest,
     private readonly acceptAdoptionRequest: AcceptAdoptionRequest,
     private readonly cancelAdoptionRequest: CancelAdoptionRequest,
+    private readonly getAdoptionRequestDetail: GetAdoptionRequestDetail,
   ) {}
 
   @Get('my')
   @UseGuards(AccessTokenGuard)
   async getMyRequests(@User() { sub: userId }: JwtPayload) {
     return await this.getMyAdoptionRequests.execute(userId);
+  }
+
+  /** 审批视图：看申请人问卷；/my 已在上方，:id 不会抢它的匹配 */
+  @Get(':id')
+  @UseGuards(AccessTokenGuard)
+  async detail(@Param('id') id: string, @User() { sub: userId }: JwtPayload) {
+    return this.getAdoptionRequestDetail.execute(id, userId);
   }
 
   @Patch(':id/deny')

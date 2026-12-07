@@ -23,6 +23,16 @@ export class MongoAdoptionRequest {
     enum: ['rejected_by_owner', 'pet_adopted', 'pet_removed', null],
   })
   denialReason?: 'rejected_by_owner' | 'pet_adopted' | 'pet_removed' | null;
+
+  /** 申请人填写的领养问卷（早期数据可能为空） */
+  @Prop({ type: Object, default: null })
+  questionnaire: {
+    housing: string;
+    hasExperience: boolean;
+    dailyHours: number;
+    familyAgreed: boolean;
+    note: string;
+  } | null;
 }
 
 export type AdoptionRequestDocument = HydratedDocument<MongoAdoptionRequest> &

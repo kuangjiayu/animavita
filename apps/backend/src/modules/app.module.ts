@@ -8,6 +8,7 @@ import { GeolocationModule } from './geolocation.module';
 import { StorageModule } from './storage.module';
 import { CommunityModule } from './community.module';
 import { ChatModule } from './chat.module';
+import { FollowUpModule } from './follow-up.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { ChatModule } from './chat.module';
     StorageModule,
     CommunityModule,
     ChatModule,
+    FollowUpModule,
   ],
   controllers: [],
   providers: [],

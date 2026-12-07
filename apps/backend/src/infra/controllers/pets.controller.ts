@@ -24,6 +24,7 @@ import RequestPetAdoption from '../../core/application/usecases/adopter/request-
 import SetPetFavorite from '../../core/application/usecases/adopter/set-pet-favorite/set-pet-favorite';
 import ListFavoritePets from '../../core/application/usecases/adopter/list-favorite-pets/list-favorite-pets';
 import GetPetFavorite from '../../core/application/usecases/adopter/get-pet-favorite/get-pet-favorite';
+import ListPetFollowUps from '../../core/application/usecases/common/list-pet-follow-ups/list-pet-follow-ups';
 
 @Controller('api/v1/pets')
 export class PetsController {
@@ -38,6 +39,7 @@ export class PetsController {
     private readonly setPetFavorite: SetPetFavorite,
     private readonly listFavoritePets: ListFavoritePets,
     private readonly getPetFavorite: GetPetFavorite,
+    private readonly listPetFollowUps: ListPetFollowUps,
   ) {}
 
   @Post()
@@ -127,6 +129,12 @@ export class PetsController {
   }
 
   @UseGuards(AccessTokenGuard)
+  @Get(':id/follow-ups')
+  async followUps(@Param('id') petId: string, @User() { sub }: JwtPayload) {
+    return this.listPetFollowUps.execute(petId, sub);
+  }
+
+  @UseGuards(AccessTokenGuard)
   @Get(':id')
   async pet(@Param('id') petId: string) {
     return await this.getPet.execute(petId);
@@ -136,8 +144,21 @@ export class PetsController {
   @UseGuards(AccessTokenGuard)
   async requestAdoption(
     @Param('petId') petId: string,
+    @Body()
+    body: {
+      questionnaire?: {
+        housing?: string;
+        hasExperience?: boolean;
+        dailyHours?: number;
+        familyAgreed?: boolean;
+        note?: string;
+      };
+    },
     @User() { sub: userId }: JwtPayload,
   ) {
-    return await this.requestPetAdoption.execute({ petId }, userId);
+    return await this.requestPetAdoption.execute(
+      { petId, questionnaire: body?.questionnaire },
+      userId,
+    );
   }
 }

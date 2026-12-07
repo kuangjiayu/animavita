@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { FollowUpModule } from './follow-up.module';
 import { PetsController } from '../infra/controllers/pets.controller';
 import { AdoptionRequestsController } from '../infra/controllers/adoption-requests.controller';
 import { UserModule } from './user.module';
@@ -16,6 +17,7 @@ import AcceptAdoptionRequest from '../core/application/usecases/owner/accept-ado
 import SetPetFavorite from '../core/application/usecases/adopter/set-pet-favorite/set-pet-favorite';
 import ListFavoritePets from '../core/application/usecases/adopter/list-favorite-pets/list-favorite-pets';
 import GetPetFavorite from '../core/application/usecases/adopter/get-pet-favorite/get-pet-favorite';
+import GetAdoptionRequestDetail from '../core/application/usecases/common/get-adoption-request-detail/get-adoption-request-detail';
 import { MongooseModule } from '@nestjs/mongoose';
 import {
   MongoPetFavorite,
@@ -27,6 +29,7 @@ import { PET_FAVORITE_REPOSITORY } from '../core/application/repositories/pet-fa
 @Module({
   imports: [
     UserModule,
+    FollowUpModule,
     MongooseModule.forFeature([
       { name: MongoPetFavorite.name, schema: PetFavoriteSchema },
     ]),
@@ -47,6 +50,7 @@ import { PET_FAVORITE_REPOSITORY } from '../core/application/repositories/pet-fa
     SetPetFavorite,
     ListFavoritePets,
     GetPetFavorite,
+    GetAdoptionRequestDetail,
     { provide: PET_FAVORITE_REPOSITORY, useClass: MongoPetFavoriteRepository },
   ],
 })

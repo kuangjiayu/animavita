@@ -9,6 +9,7 @@ import UserRepository, {
   USER_REPOSITORY,
 } from '../../../repositories/user.repository';
 import { NotFoundError, UnauthorizedError } from '../../../../domain/errors';
+import CreateFollowUps from '../../common/create-follow-ups/create-follow-ups';
 
 export type AcceptAdoptionRequestInput = {
   requestId: string;
@@ -23,6 +24,7 @@ export default class AcceptAdoptionRequest {
     private readonly petRepository: PetRepository,
     @Inject(USER_REPOSITORY)
     private readonly userRepository: UserRepository,
+    private readonly createFollowUps: CreateFollowUps,
   ) {}
 
   async execute(input: AcceptAdoptionRequestInput, ownerId: string) {
@@ -80,5 +82,13 @@ export default class AcceptAdoptionRequest {
 
     pet.markAdopted();
     await this.petRepository.store(pet);
+
+    // 领养成功后排 7 / 30 / 90 天回访，送养人据此确认宠物近况
+    await this.createFollowUps.execute({
+      requestId: request.id,
+      petId: pet.id,
+      adopterId: request.adopterId,
+      ownerId: pet.ownerId,
+    });
   }
 }

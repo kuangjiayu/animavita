@@ -17,6 +17,13 @@ import {
 
 export type RequestPetAdoptionInput = {
   petId: string;
+  questionnaire?: {
+    housing?: string;
+    hasExperience?: boolean;
+    dailyHours?: number;
+    familyAgreed?: boolean;
+    note?: string;
+  };
 };
 
 @Injectable()
@@ -68,6 +75,8 @@ export default class RequestPetAdoption {
     const adoptionRequest = AdoptionRequest.create({
       petId: input.petId,
       adopterId,
+      // 问卷由前端必填；后端允许为空以兼容早期数据与老客户端
+      questionnaire: input.questionnaire ?? null,
     });
 
     const { id } = await this.adoptionRequestRepository.store(adoptionRequest);

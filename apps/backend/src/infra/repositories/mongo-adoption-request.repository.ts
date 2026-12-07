@@ -30,6 +30,7 @@ export class MongoAdoptionRequestRepository
       adopterId: document.adopterId,
       status: document.status,
       denialReason: document.denialReason,
+      questionnaire: document.questionnaire,
     });
   }
 
@@ -52,6 +53,7 @@ export class MongoAdoptionRequestRepository
       adopterId: document.adopterId,
       status: document.status,
       denialReason: document.denialReason,
+      questionnaire: document.questionnaire,
     });
   }
 
@@ -70,6 +72,7 @@ export class MongoAdoptionRequestRepository
         adopterId: document.adopterId,
         status: document.status,
         denialReason: document.denialReason,
+        questionnaire: document.questionnaire,
       }),
     );
   }
@@ -80,6 +83,9 @@ export class MongoAdoptionRequestRepository
       adopterId: request.adopterId,
       status: request.status,
       denialReason: request.denialReason,
+      questionnaire: request.questionnaire
+        ? request.questionnaire.toJSON()
+        : null,
     };
 
     const existingDoc =
