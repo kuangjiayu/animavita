@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -7,6 +7,7 @@ import { request } from '../api'
 import AppHeader from '../components/AppHeader.vue'
 import type { PetDetail } from '../types'
 import { breedLabel, label } from '../utils/labels'
+import type { FollowUp } from '../types/follow-up'
 
 
 const route = useRoute()
@@ -87,20 +88,58 @@ async function startChat() {
   }
 }
 
-async function apply() {
-  if (!pet.value) return
+const applyOpen = ref(false)
+const submittingApply = ref(false)
+
+const questionnaire = ref({
+  housing: 'own' as 'own' | 'rent' | 'family',
+  hasExperience: false,
+  dailyHours: 4,
+  familyAgreed: true,
+  note: '',
+})
+
+/** 申请领养：先填问卷，送养人看到这些信息才能判断 */
+function apply() {
+  applyOpen.value = true
+}
+
+async function submitApply() {
+  if (!pet.value || submittingApply.value) return
+
+  submittingApply.value = true
   try {
-    await request(`/pets/${pet.value.id}/request`, { method: 'POST' })
+    await request(`/pets/${pet.value.id}/request`, {
+      method: 'POST',
+      body: JSON.stringify({ questionnaire: questionnaire.value }),
+    })
     applied.value = true
-    ElMessage.success('申请已发送')
+    applyOpen.value = false
+    ElMessage.success('申请已发送，可以再和送养人聊聊')
   } catch (e) {
     ElMessage.error((e as Error).message)
+  } finally {
+    submittingApply.value = false
+  }
+}
+
+const followUps = ref<FollowUp[]>([])
+
+/** 送养人视角：看这只宠物领养后的回访记录（成长记录） */
+async function loadFollowUps() {
+  if (!pet.value || !isOwner.value) return
+
+  try {
+    followUps.value = await request<FollowUp[]>(`/pets/${pet.value.id}/follow-ups`)
+  } catch {
+    // 未领养或无权查看时忽略
   }
 }
 
 onMounted(async () => {
   await load()
   await loadFavorite()
+  await loadFollowUps()
 })
 </script>
 
@@ -156,6 +195,39 @@ onMounted(async () => {
             <p class="notes-body">{{ pet.observations || '暂无更多说明' }}</p>
           </section>
 
+          <!-- 送养人看领养后的回访记录 -->
+          <section v-if="isOwner" class="followups">
+            <h4 class="notes-title">成长记录（领养后回访）</h4>
+            <p v-if="followUps.length === 0" class="notes-body">
+              领养成功后，领养人会在第 7 / 30 / 90 天提交近况
+            </p>
+            <ul v-else class="fu-list">
+              <li v-for="item in followUps" :key="item.id" class="fu-item">
+                <div class="fu-head">
+                  <span class="fu-date">{{ new Date(item.dueAt).toLocaleDateString() }}</span>
+                  <el-tag
+                    size="small"
+                    :type="item.status === 'done' ? 'success' : item.status === 'missed' ? 'danger' : 'info'"
+                    round
+                  >
+                    {{ item.status === 'done' ? '已提交' : item.status === 'missed' ? '已错过' : item.status === 'open' ? '今天可提交' : '等待中' }}
+                  </el-tag>
+                </div>
+                <p v-if="item.note" class="fu-note">{{ item.note }}</p>
+                <div v-if="item.photos.length > 0" class="fu-photos">
+                  <el-image
+                    v-for="photo in item.photos"
+                    :key="photo"
+                    :src="photo"
+                    fit="cover"
+                    class="fu-photo"
+                    :preview-src-list="item.photos"
+                  />
+                </div>
+              </li>
+            </ul>
+          </section>
+
           <div class="actions">
             <el-button
               v-if="!isOwner && pet.status === 'available'"
@@ -192,6 +264,49 @@ onMounted(async () => {
         </div>
       </div>
     </el-card>
+
+    <!-- 申请领养：填问卷，送养人据此判断 -->
+    <el-dialog v-model="applyOpen" title="申请领养" width="480px">
+      <el-form label-position="top">
+        <el-form-item label="住房情况">
+          <el-radio-group v-model="questionnaire.housing">
+            <el-radio-button value="own">自有住房</el-radio-button>
+            <el-radio-button value="rent">租房</el-radio-button>
+            <el-radio-button value="family">与家人同住</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+
+        <el-form-item label="每天能陪伴多久（小时）">
+          <el-input-number v-model="questionnaire.dailyHours" :min="0" :max="24" />
+        </el-form-item>
+
+        <el-form-item label="养宠经验">
+          <el-switch v-model="questionnaire.hasExperience" active-text="养过" inactive-text="没养过" />
+        </el-form-item>
+
+        <el-form-item label="家人是否同意">
+          <el-switch v-model="questionnaire.familyAgreed" active-text="同意" inactive-text="未沟通" />
+        </el-form-item>
+
+        <el-form-item label="补充说明">
+          <el-input
+            v-model="questionnaire.note"
+            type="textarea"
+            :rows="3"
+            maxlength="200"
+            show-word-limit
+            placeholder="比如住房是否允许养宠物、平时的作息等"
+          />
+        </el-form-item>
+      </el-form>
+
+      <template #footer>
+        <el-button @click="applyOpen = false">取消</el-button>
+        <el-button type="primary" :loading="submittingApply" @click="submitApply">
+          提交申请
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -305,5 +420,48 @@ onMounted(async () => {
 .fallback-icon {
   font-size: 32px;
   opacity: 0.7;
+}
+.followups {
+  margin: 18px 0 24px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid var(--color-border, #fed7aa);
+  text-align: left;
+}
+.fu-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.fu-item + .fu-item {
+  margin-top: 12px;
+  border-top: 1px dashed rgba(254, 215, 170, 0.8);
+  padding-top: 12px;
+}
+.fu-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fu-date {
+  font-size: 13px;
+  color: var(--color-muted-foreground, #475569);
+}
+.fu-note {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+.fu-photos {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.fu-photo {
+  width: 72px;
+  height: 72px;
+  border-radius: 8px;
 }
 </style>

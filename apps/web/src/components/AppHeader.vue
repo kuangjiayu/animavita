@@ -62,6 +62,14 @@ watch(
       <el-button text size="small" @click="router.push('/pets')">宠物</el-button>
       <el-button text size="small" @click="router.push('/community')">社区</el-button>
       <el-button text size="small" @click="router.push('/requests')">我的申请</el-button>
+      <el-button
+        v-if="auth.role === 'adopter'"
+        text
+        size="small"
+        @click="router.push('/follow-ups')"
+      >
+        回访
+      </el-button>
 
       <button type="button" class="bell" aria-label="聊天" @click="router.push('/chat')">
         <svg viewBox="0 0 24 24" aria-hidden="true">

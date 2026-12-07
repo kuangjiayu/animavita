@@ -11,6 +11,7 @@ import PostForm from './pages/PostForm.vue'
 import Notifications from './pages/Notifications.vue'
 import Favorites from './pages/Favorites.vue'
 import Chat from './pages/Chat.vue'
+import FollowUps from './pages/FollowUps.vue'
 import { useAuth } from './stores/auth'
 
 const router = createRouter({
@@ -28,6 +29,7 @@ const router = createRouter({
     { path: '/community/:id', name: 'post-detail', component: PostDetail },
     { path: '/register', name: 'register', component: Register },
     { path: '/notifications', name: 'notifications', component: Notifications },
+    { path: '/follow-ups', name: 'follow-ups', component: FollowUps },
     { path: '/chat', name: 'chat', component: Chat },
     { path: '/chat/:id', name: 'chat-room', component: Chat },
   ],
