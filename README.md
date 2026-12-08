@@ -90,6 +90,17 @@ docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod up -d --bu
 - `MONGO_ROOT_PASSWORD`：强密码
 - 若前后端不同域：给 `VITE_API_URL` 填后端完整地址；同域部署留空即可
 
+### 灌演示数据
+
+首次部署后数据库是空的，可以用脚本通过接口灌一份演示数据（不依赖 ts-node，容器内外都能跑）：
+
+```bash
+node apps/backend/scripts/seed-demo.mjs http://localhost:8080
+```
+
+会创建 owner@email.com / dopter@email.com（密码 Password123），
+上传一张图片并发布三只宠物。
+
 ### 数据迁移
 
 字段或索引变更需要迁移脚本，放在 `apps/backend/scripts/`，例如：

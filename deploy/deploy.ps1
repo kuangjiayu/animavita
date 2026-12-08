@@ -1,4 +1,4 @@
-# 一键部署脚本（Windows PowerShell）
+﻿# 一键部署脚本（Windows PowerShell）
 #
 # 用法：deploy\deploy.ps1
 # 前置：已安装 Docker Desktop，且 deploy\.env.prod 已按模板填好
@@ -33,15 +33,24 @@ if ($envContent -match 'change-me') {
 
 Write-Host '1/4 构建镜像…' -ForegroundColor Cyan
 docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod build
+if ($LASTEXITCODE -ne 0) {
+  Write-Host '镜像构建失败，请检查网络或 Docker 代理设置' -ForegroundColor Red
+  exit 1
+}
 
 Write-Host '2/4 启动服务…' -ForegroundColor Cyan
 docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod up -d
+if ($LASTEXITCODE -ne 0) {
+  Write-Host '服务启动失败' -ForegroundColor Red
+  exit 1
+}
 
 Write-Host '3/4 等待服务健康…' -ForegroundColor Cyan
 $healthy = $false
 for ($i = 0; $i -lt 40; $i++) {
   Start-Sleep -Seconds 3
   $status = docker inspect --format '{{.State.Health.Status}}' animavita_backend 2>$null
+  if ($LASTEXITCODE -ne 0) { $status = 'creating' }
   if ($status -eq 'healthy') { $healthy = $true; break }
   Write-Host "  等待后端就绪… ($status)"
 }
