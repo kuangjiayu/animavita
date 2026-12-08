@@ -373,6 +373,29 @@ onMounted(async () => {
     width: 100%;
   }
 }
+.owner-row {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.owner-avatar {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #fdba74;
+  color: #7c2d12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+}
+.owner-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-foreground, #7c2d12);
+}
 .owner-tip {
   font-size: 12px;
   color: var(--color-muted-foreground, #475569);

@@ -14,6 +14,23 @@ const nextCursor = ref<string | null>(null)
 const loadingMore = ref(false)
 const tab = ref<Tab>('all')
 
+/** 骨架屏延迟 180ms 显示：标签切换通常几十毫秒就返回，立刻画骨架会闪一下 */
+const showSkeleton = ref(false)
+let skeletonTimer: number | undefined
+
+function scheduleSkeleton() {
+  cancelSkeleton()
+  skeletonTimer = window.setTimeout(() => {
+    showSkeleton.value = true
+  }, 180)
+}
+
+function cancelSkeleton() {
+  if (skeletonTimer) window.clearTimeout(skeletonTimer)
+  skeletonTimer = undefined
+  showSkeleton.value = false
+}
+
 const emptyText: Record<Tab, string> = {
   all: '还没有人发帖，来做第一个吧',
   liked: '还没有点赞过任何帖子',
@@ -21,7 +38,7 @@ const emptyText: Record<Tab, string> = {
 }
 
 /** 三个标签对应三个数据源：信息流走游标分页，点赞/收藏是两个独立列表 */
-const { loading, error, run: loadFirstPage } = useAsync<PostFeed | Post[]>(
+const { error, run: loadFirstPage } = useAsync<PostFeed | Post[]>(
   async () => {
     if (tab.value === 'all') {
       const feed = await request<PostFeed>('/posts?limit=12')
@@ -64,10 +81,18 @@ function formatTime(iso: string) {
   return date.toLocaleDateString()
 }
 
-// 切换标签就重新拉对应数据源
-watch(tab, () => loadFirstPage())
+// 切换标签就重新拉对应数据源（骨架屏延迟出现，避免闪烁）
+watch(tab, async () => {
+  scheduleSkeleton()
+  await loadFirstPage()
+  cancelSkeleton()
+})
 
-onMounted(loadFirstPage)
+onMounted(async () => {
+  scheduleSkeleton()
+  await loadFirstPage()
+  cancelSkeleton()
+})
 </script>
 
 <template>
@@ -90,7 +115,7 @@ onMounted(loadFirstPage)
 
     <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" class="mt" />
 
-    <el-skeleton v-else-if="loading" :rows="6" animated class="mt" />
+    <el-skeleton v-else-if="showSkeleton" :rows="6" animated class="mt" />
 
     <el-empty v-else-if="posts.length === 0" :description="emptyText[tab]" class="mt" />
 
