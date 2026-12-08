@@ -1,4 +1,13 @@
-const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api/v1'
+/**
+ * 接口基地址：
+ * - 开发：apps/web/.env 里配 http://localhost:3001/api/v1
+ * - 生产同域：构建时留空，走相对路径 /api/v1，由 Nginx 反代到后端
+ * 注意空字符串也算「未配置」，不能用 ?? 直接兜底。
+ */
+const configuredBase = (import.meta.env.VITE_API_URL ?? '').trim()
+const BASE = configuredBase || '/api/v1'
+
+export { BASE }
 
 export class ApiError extends Error {
   status: number
