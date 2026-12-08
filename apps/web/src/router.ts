@@ -12,6 +12,8 @@ import Notifications from './pages/Notifications.vue'
 import Favorites from './pages/Favorites.vue'
 import Chat from './pages/Chat.vue'
 import FollowUps from './pages/FollowUps.vue'
+import Terms from './pages/Terms.vue'
+import Privacy from './pages/Privacy.vue'
 import { useAuth } from './stores/auth'
 
 const router = createRouter({
@@ -28,6 +30,8 @@ const router = createRouter({
     { path: '/community/new', name: 'post-new', component: PostForm },
     { path: '/community/:id', name: 'post-detail', component: PostDetail },
     { path: '/register', name: 'register', component: Register },
+    { path: '/terms', name: 'terms', component: Terms },
+    { path: '/privacy', name: 'privacy', component: Privacy },
     { path: '/notifications', name: 'notifications', component: Notifications },
     { path: '/follow-ups', name: 'follow-ups', component: FollowUps },
     { path: '/chat', name: 'chat', component: Chat },
@@ -37,9 +41,13 @@ const router = createRouter({
 
 router.beforeEach((to) => {
   const auth = useAuth()
-  const isPublic = to.path === '/login' || to.path === '/register'
+  // 登录/注册页与协议页都不要求登录；但已登录时只把「登录/注册」重定向走，
+  // 协议页仍然可看（比如从注册页点进去，登录后也需要能打开）
+  const isAuthPage = to.path === '/login' || to.path === '/register'
+  const isPublic =
+    isAuthPage || to.path === '/terms' || to.path === '/privacy'
   if (!auth.token && !isPublic) return '/login'
-  if (auth.token && isPublic) return '/pets'
+  if (auth.token && isAuthPage) return '/pets'
 })
 
 // 单页应用切换路由时浏览器不会移动焦点，读屏用户会"留在原地"。

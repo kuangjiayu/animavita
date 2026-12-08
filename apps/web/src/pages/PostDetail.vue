@@ -167,6 +167,42 @@ async function removeComment(comment: CommentDto) {
   }
 }
 
+const reportOpen = ref(false)
+const reportTarget = ref<{ type: 'post' | 'comment'; id: string } | null>(null)
+const reportReason = ref<'spam' | 'abuse' | 'illegal' | 'other'>('spam')
+const reportDetail = ref('')
+const reporting = ref(false)
+
+function openReport(type: 'post' | 'comment', id: string) {
+  reportTarget.value = { type, id }
+  reportReason.value = 'spam'
+  reportDetail.value = ''
+  reportOpen.value = true
+}
+
+async function submitReport() {
+  if (!reportTarget.value || reporting.value) return
+
+  reporting.value = true
+  try {
+    await request('/reports', {
+      method: 'POST',
+      body: JSON.stringify({
+        targetType: reportTarget.value.type,
+        targetId: reportTarget.value.id,
+        reason: reportReason.value,
+        detail: reportDetail.value,
+      }),
+    })
+    reportOpen.value = false
+    ElMessage.success('举报已提交，我们会尽快处理')
+  } catch (e) {
+    ElMessage.error((e as Error).message)
+  } finally {
+    reporting.value = false
+  }
+}
+
 async function remove() {
   if (!post.value) return
 
@@ -245,6 +281,15 @@ onMounted(async () => {
             <span class="time">{{ formatTime(post.createdAt) }}</span>
           </div>
           <el-button v-if="isMine" text type="danger" size="small" @click="remove">删除</el-button>
+          <el-button
+            v-else
+            text
+            size="small"
+            class="report-btn"
+            @click="openReport('post', post.id)"
+          >
+            举报
+          </el-button>
         </header>
 
         <div class="scroll">
@@ -266,6 +311,14 @@ onMounted(async () => {
                     <span class="c-author">{{ root.authorName || '匿名' }}</span>
                     <span class="c-time">{{ formatTime(root.createdAt) }}</span>
                     <button type="button" class="c-reply" @click="startReply(root)">回复</button>
+                    <button
+                      v-if="root.authorId !== auth.userId"
+                      type="button"
+                      class="c-reply"
+                      @click="openReport('comment', root.id)"
+                    >
+                      举报
+                    </button>
                     <el-button
                       v-if="root.authorId === auth.userId || isMine"
                       text
@@ -292,6 +345,14 @@ onMounted(async () => {
                       </span>
                       <span class="c-time">{{ formatTime(reply.createdAt) }}</span>
                       <button type="button" class="c-reply" @click="startReply(reply)">回复</button>
+                      <button
+                        v-if="reply.authorId !== auth.userId"
+                        type="button"
+                        class="c-reply"
+                        @click="openReport('comment', reply.id)"
+                      >
+                        举报
+                      </button>
                       <el-button
                         v-if="reply.authorId === auth.userId || isMine"
                         text
@@ -384,6 +445,33 @@ onMounted(async () => {
         </footer>
       </section>
     </div>
+
+    <el-dialog v-model="reportOpen" title="举报内容" width="420px">
+      <p class="report-tip">请选择举报原因，我们会在核实后处理</p>
+
+      <el-radio-group v-model="reportReason" class="report-reasons">
+        <el-radio value="spam">广告引流 / 垃圾信息</el-radio>
+        <el-radio value="abuse">辱骂或人身攻击</el-radio>
+        <el-radio value="illegal">违法违规内容</el-radio>
+        <el-radio value="other">其他问题</el-radio>
+      </el-radio-group>
+
+      <el-input
+        v-model="reportDetail"
+        type="textarea"
+        :rows="3"
+        maxlength="200"
+        show-word-limit
+        placeholder="补充说明（选填）"
+      />
+
+      <template #footer>
+        <el-button @click="reportOpen = false">取消</el-button>
+        <el-button type="danger" :loading="reporting" @click="submitReport">
+          提交举报
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -842,5 +930,20 @@ onMounted(async () => {
   .scroll {
     max-height: 46vh;
   }
+}
+.report-tip {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--color-muted-foreground, #475569);
+}
+.report-reasons {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.report-btn {
+  color: #9ca3af;
 }
 </style>

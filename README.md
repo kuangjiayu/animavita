@@ -111,6 +111,19 @@ docker compose -f docker-compose.prod.yml exec backend node scripts/migrate-pet-
 
 > 注意：`docker-compose.yml`（根目录）是**开发用**的，使用源码挂载与 `start:dev`，不要用于生产。
 
+
+## :shield: **内容审核与举报**
+
+公开平台必须能处理违规内容，本 fork 加了三道最低成本的闸门：
+
+| 能力 | 实现 |
+| --- | --- |
+| 关键词审核 | 发帖 / 评论 / 回复前读取黑名单，命中直接 422 并提示具体词；词表在 `core/domain/moderation/banned-words.ts` |
+| 举报 | `POST /api/v1/reports`（举报帖子或评论，不能举报自己的内容）；`GET /api/v1/reports` 与 `PATCH /:id/handle` 仅 `admin` 角色可用 |
+| 协议页面 | `/terms` 用户协议、`/privacy` 隐私政策，注册时必须勾选同意 |
+
+> 生产环境建议把关键词审核换成专业内容安全服务（文本 + 图片），并补上人工复核队列。
+> 这里的实现保证「有审核、有举报、有协议」，不是完整的风控系统。
 ## Contributing
 
 Read the [contribution guidelines](https://github.com/animavita/animavita/blob/v2/CONTRIBUTING.md) before contributing.

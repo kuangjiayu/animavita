@@ -18,6 +18,7 @@ const auth = useAuth()
 
 const formRef = ref<FormInstance>()
 const loading = ref(false)
+const agreed = ref(false)
 
 const form = reactive({
   name: '',
@@ -43,6 +44,11 @@ async function submit() {
   if (!formRef.value) return
   const valid = await formRef.value.validate().catch(() => false)
   if (!valid) return
+
+  if (!agreed.value) {
+    ElMessage.error('请先阅读并同意用户协议与隐私政策')
+    return
+  }
 
   loading.value = true
   try {
@@ -102,6 +108,17 @@ async function submit() {
           </el-radio-group>
         </el-form-item>
 
+        <el-checkbox v-model="agreed" class="agree">
+          我已阅读并同意
+          <el-button text type="primary" size="small" @click="router.push('/terms')">
+            《用户协议》
+          </el-button>
+          与
+          <el-button text type="primary" size="small" @click="router.push('/privacy')">
+            《隐私政策》
+          </el-button>
+        </el-checkbox>
+
         <el-button type="primary" class="submit" :loading="loading" @click="submit">
           注册并进入
         </el-button>
@@ -149,5 +166,9 @@ async function submit() {
   text-align: center;
   font-size: 13px;
   color: var(--color-muted-foreground, #475569);
+}
+.agree {
+  margin-bottom: 6px;
+  font-size: 13px;
 }
 </style>
