@@ -52,3 +52,4 @@ apps/mobile/coverage
 apps/backend/.pnpm-store/
 # local uploads (dev only)
 uploads/
+**/.env.prod

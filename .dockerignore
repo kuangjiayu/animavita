@@ -1,19 +1,20 @@
-# Files
-.env
-.env.*
-README.md
-.git
-.gitignore
-npm-debug.log
-.dockerignore
-Dockerfile
-docker-compose
-LICENSE.md
-
-# Directories
+# 构建上下文瘦身：这些目录不该进镜像
 **/node_modules
-test
-dist
-.github
-.vscode
+**/dist
+**/build
+**/.pnpm-store
+apps/backend/uploads
+apps/backend/scripts/seed-photos
 apps/mobile
+
+.git
+.github
+.tmp
+docs
+design-system
+learn
+node_modules
+
+**/*.log
+**/.DS_Store
+**/coverage

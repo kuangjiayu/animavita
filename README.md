@@ -51,6 +51,55 @@ The domain — what a Pet, an Adopter, an Adoption Request and a Wishlist actual
 
 Read both before working on adoption logic. Several decisions there deliberately differ from what the current code does.
 
+## :package: **部署（生产环境）**
+
+除上游的移动端之外，这份 fork 额外实现了一个 **Vue 3 Web 端**（`apps/web`），并把整站做成可容器化部署的形态：Nginx 托管前端静态文件，`/api` 与 `/uploads` 反代到后端，MongoDB 与上传目录都落在命名卷里。
+
+### 一键部署
+
+```powershell
+# 1. 准备环境变量（密钥不要用示例值）
+Copy-Item deploy\.env.prod.example deploy\.env.prod
+#    按提示替换 MONGO_ROOT_PASSWORD / JWT_ACCESS_SECRET / JWT_REFRESH_SECRET
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+
+# 2. 构建并启动（脚本会校验占位符、等待健康检查、验证接口）
+deploy\deploy.ps1
+```
+
+默认站点地址：`http://localhost:8080`（端口由 `WEB_PORT` 控制）。
+
+### 手工部署
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod up -d --build
+```
+
+### 服务组成
+
+| 服务 | 作用 | 说明 |
+| --- | --- | --- |
+| `web` | Nginx + 前端构建产物 | SPA 路由回退、静态资源长缓存、`/api` 与 `/uploads` 反代 |
+| `backend` | NestJS API | 生产构建产物，`/api/v1/health` 供健康检查 |
+| `mongodb` | 数据库 | 数据在 `mongo-data` 卷；上传图片在 `uploads` 卷 |
+
+### 上线前必须改的配置
+
+- `CORS_ORIGIN`：改成站点的真实域名，不要留 `*`
+- `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET`：随机长字符串
+- `MONGO_ROOT_PASSWORD`：强密码
+- 若前后端不同域：给 `VITE_API_URL` 填后端完整地址；同域部署留空即可
+
+### 数据迁移
+
+字段或索引变更需要迁移脚本，放在 `apps/backend/scripts/`，例如：
+
+```bash
+docker compose -f docker-compose.prod.yml exec backend node scripts/migrate-pet-status.cjs
+```
+
+> 注意：`docker-compose.yml`（根目录）是**开发用**的，使用源码挂载与 `start:dev`，不要用于生产。
+
 ## Contributing
 
 Read the [contribution guidelines](https://github.com/animavita/animavita/blob/v2/CONTRIBUTING.md) before contributing.

@@ -25,6 +25,8 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=pruned /app/pruned/dist .
 COPY --from=pruned /app/pruned/node_modules node_modules
+# 迁移脚本是纯 .cjs，不会出现在 dist 里，单独带上以便在生产容器内执行
+COPY --from=pruned /app/apps/backend/scripts ./scripts
 EXPOSE 3000
 ENTRYPOINT ["node", "src/main.js"]
 
