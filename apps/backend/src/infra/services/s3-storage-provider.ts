@@ -25,14 +25,10 @@ export class S3StorageProvider implements StorageProvider {
     this.endpoint = process.env.AWS_ENDPOINT;
     this.bucketName = process.env.AWS_S3_BUCKET_NAME || 'animavita-uploads';
 
-    const accessKeyId = process.env.AWS_ACCESS_KEY_ID;
-    const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY;
-
-    if (!accessKeyId || !secretAccessKey) {
-      throw new Error(
-        'AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY must be set in environment variables',
-      );
-    }
+    // 不在这里校验凭证：本项目实际上传走本地存储，
+    // 需要 S3 的只有预签名接口。构造时就抛错会让整个应用起不来。
+    const accessKeyId = process.env.AWS_ACCESS_KEY_ID ?? '';
+    const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY ?? '';
 
     this.s3Client = new S3Client({
       region: this.region,
@@ -52,6 +48,7 @@ export class S3StorageProvider implements StorageProvider {
   async getPresignedUrl(
     request?: PresignedUrlRequest,
   ): Promise<PresignedUrlResponse> {
+    this.assertCredentials();
     const { filename, contentType = 'image/*' } = request || {};
     const fileExtension = filename ? path.extname(filename) : '';
     const key = `uploads/${randomUUID()}${fileExtension}`;
@@ -87,6 +84,15 @@ export class S3StorageProvider implements StorageProvider {
     return Promise.all(
       requests.map((request) => this.getPresignedUrl(request)),
     );
+  }
+
+  /** 真正调用 S3 时才要求凭证 */
+  private assertCredentials() {
+    if (!process.env.AWS_ACCESS_KEY_ID || !process.env.AWS_SECRET_ACCESS_KEY) {
+      throw new Error(
+        'AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY must be set to use S3 uploads',
+      );
+    }
   }
 
   private buildFileUrl(key: string): string {
