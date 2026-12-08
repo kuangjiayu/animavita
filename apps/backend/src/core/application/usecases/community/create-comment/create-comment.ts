@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import Comment from '../../../../domain/comment/comment';
 import { EntityError, NotFoundError } from '../../../../domain/errors';
+import { assertCleanText } from '../../../../domain/moderation/banned-words';
 import CommentRepository, {
   COMMENT_REPOSITORY,
 } from '../../../repositories/comment.repository';
@@ -31,6 +32,8 @@ export default class CreateComment {
     if (!post) {
       throw new NotFoundError('Post not found');
     }
+
+    assertCleanText(content);
 
     // 两个概念要分开：
     // - parentId（根评论）：决定这条回复挂在谁下面，保证只有两层

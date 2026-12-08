@@ -10,6 +10,7 @@ import { CommunityModule } from './community.module';
 import { ChatModule } from './chat.module';
 import { FollowUpModule } from './follow-up.module';
 import { HealthController } from '../infra/controllers/health.controller';
+import { ReportModule } from './report.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { HealthController } from '../infra/controllers/health.controller';
     CommunityModule,
     ChatModule,
     FollowUpModule,
+    ReportModule,
   ],
   controllers: [HealthController],
   providers: [],
