@@ -9,6 +9,7 @@ import { StorageModule } from './storage.module';
 import { CommunityModule } from './community.module';
 import { ChatModule } from './chat.module';
 import { FollowUpModule } from './follow-up.module';
+import { HealthController } from '../infra/controllers/health.controller';
 
 @Module({
   imports: [
@@ -23,7 +24,7 @@ import { FollowUpModule } from './follow-up.module';
     ChatModule,
     FollowUpModule,
   ],
-  controllers: [],
+  controllers: [HealthController],
   providers: [],
 })
 export class AppModule {}
