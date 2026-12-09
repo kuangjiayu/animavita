@@ -57,6 +57,10 @@ services:
       # 允许的前端来源，多个用逗号分隔；同域部署时填站点域名
       CORS_ORIGIN: ${CORS_ORIGIN}
       UPLOAD_DIR: /app/uploads
+      # 内容审核：留空用内置关键词黑名单；填 URL 后走外部内容安全服务
+      CONTENT_MODERATION_URL: ${CONTENT_MODERATION_URL:-}
+      CONTENT_MODERATION_KEY: ${CONTENT_MODERATION_KEY:-}
+      CONTENT_MODERATION_FAIL_OPEN: ${CONTENT_MODERATION_FAIL_OPEN:-true}
     volumes:
       # 上传的图片必须落盘持久化，容器重建不丢
       - uploads:/app/uploads

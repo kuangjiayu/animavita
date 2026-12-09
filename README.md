@@ -110,7 +110,7 @@ node apps/backend/scripts/seed-demo.mjs http://localhost:8080
 | 图片存储 | 本地磁盘（`uploads` 卷） | 配 `AWS_S3_BUCKET_NAME` → S3 兼容对象存储（OSS / COS / MinIO） |
 | 内容审核 | 内置关键词黑名单 | 配 `CONTENT_MODERATION_URL` → 外部内容安全服务（文本 + 图片） |
 
-内容安全服务的协议很简单，自建或接云厂商都可以：
+内容安全服务的协议很简单：
 
 ```http
 POST {CONTENT_MODERATION_URL}
@@ -120,6 +120,21 @@ Authorization: Bearer {CONTENT_MODERATION_KEY}   # 可选
 
 → 200 { "pass": true }
 → 200 { "pass": false, "reason": "疑似广告" }
+```
+
+> 这是本项目约定的简单协议，**不是腾讯云/阿里云内容安全 SDK 的直连**。
+> 云厂商接口需要 TC3 签名、不同的请求体与返回结构，要接的话需要一层适配服务：
+> 把 `{ text | imageUrl }` 转成厂商请求，再把结果归一化成 `{ pass, reason }`。
+
+配置位置：
+
+- **本地开发**：`apps/backend/.env`（`ConfigModule` 会自动读取）
+- **Docker 部署**：`deploy/.env.prod`（`docker-compose.prod.yml` 已把三个变量透传给 backend）
+
+```dotenv
+CONTENT_MODERATION_URL=https://your-moderation.example.com/check
+CONTENT_MODERATION_KEY=optional-bearer-token
+CONTENT_MODERATION_FAIL_OPEN=true
 ```
 
 `CONTENT_MODERATION_FAIL_OPEN` 控制审核服务故障时的行为：默认放行并记日志，
