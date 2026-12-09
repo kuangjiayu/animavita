@@ -149,8 +149,8 @@ onMounted(async () => {
 
           <!-- 纯文字帖子也给一块同高度的封面，避免网格高低不齐 -->
           <div v-else class="cover-text">
-            <span class="cover-quote">“</span>
-            <span class="cover-hint">纯文字分享</span>
+            <p class="cover-excerpt">{{ post.content }}</p>
+            <span class="cover-tag">纯文字</span>
           </div>
 
           <div class="body">
@@ -265,15 +265,37 @@ onMounted(async () => {
   color: #b45309;
   font-size: 12px;
 }
-.cover-quote {
-  font-size: 46px;
-  line-height: 1;
-  font-family: Georgia, serif;
-  opacity: 0.55;
+.cover-text {
+  position: relative;
+  padding: 22px 20px 26px;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: left;
 }
-.cover-hint {
-  letter-spacing: 1px;
-  opacity: 0.85;
+/* 把正文前几句排成「书封」的样子，代替空白占位 */
+.cover-excerpt {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.75;
+  font-weight: 500;
+  color: #92400e;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.cover-tag {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
+  color: #b45309;
+  font-size: 11px;
+  letter-spacing: 0.5px;
 }
 .cover-icon {
   font-size: 24px;
