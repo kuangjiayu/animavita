@@ -101,6 +101,30 @@ node apps/backend/scripts/seed-demo.mjs http://localhost:8080
 会创建 owner@email.com / dopter@email.com（密码 Password123），
 上传一张图片并发布三只宠物。
 
+### 存储与审核的可切换实现
+
+两项能力都做成了「端口 + 按环境变量选择实现」，本地零配置即可跑，上线再切真实服务：
+
+| 能力 | 默认实现 | 配置后切换为 |
+| --- | --- | --- |
+| 图片存储 | 本地磁盘（`uploads` 卷） | 配 `AWS_S3_BUCKET_NAME` → S3 兼容对象存储（OSS / COS / MinIO） |
+| 内容审核 | 内置关键词黑名单 | 配 `CONTENT_MODERATION_URL` → 外部内容安全服务（文本 + 图片） |
+
+内容安全服务的协议很简单，自建或接云厂商都可以：
+
+```http
+POST {CONTENT_MODERATION_URL}
+Authorization: Bearer {CONTENT_MODERATION_KEY}   # 可选
+
+{ "text": "待审核文本" }        // 或 { "imageUrl": "https://..." }
+
+→ 200 { "pass": true }
+→ 200 { "pass": false, "reason": "疑似广告" }
+```
+
+`CONTENT_MODERATION_FAIL_OPEN` 控制审核服务故障时的行为：默认放行并记日志，
+设为 `false` 则拒绝发布（合规要求更高的场景）。
+
 ### 数据迁移
 
 字段或索引变更需要迁移脚本，放在 `apps/backend/scripts/`，例如：

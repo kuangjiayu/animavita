@@ -7,14 +7,20 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
+import { Inject } from '@nestjs/common';
 import { AccessTokenGuard } from '../../guards/accessToken.guard';
-import { LocalImageStorage } from '../storage/local-image-storage';
+import {
+  IMAGE_STORAGE,
+  ImageStorage,
+} from '../../core/application/services/image-storage.service';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
 @Controller('api/v1/uploads')
 export class UploadsController {
-  constructor(private readonly storage: LocalImageStorage) {}
+  constructor(
+    @Inject(IMAGE_STORAGE) private readonly storage: ImageStorage,
+  ) {}
 
   /**
    * 图片上传（本地存储版）。
@@ -30,6 +36,11 @@ export class UploadsController {
     }),
   )
   async uploadImage(@UploadedFile() file: Express.Multer.File) {
-    return this.storage.store(file);
+    return this.storage.store({
+      buffer: file.buffer,
+      mimetype: file.mimetype,
+      size: file.size,
+      originalName: file.originalname,
+    });
   }
 }
