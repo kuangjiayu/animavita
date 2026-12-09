@@ -99,7 +99,11 @@ watch(
         回访
       </el-button>
 
-      <button type="button" class="bell" aria-label="聊天" @click="router.push('/chat')">
+      <button
+        v-if="auth.role !== 'admin'"
+        type="button"
+        class="bell"
+        aria-label="聊天" @click="router.push('/chat')">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path
             d="M12 3c4.97 0 9 3.36 9 7.5S16.97 18 12 18c-.86 0-1.69-.1-2.46-.29L5 20l1.1-3.3C4.16 15.3 3 13.05 3 10.5 3 6.36 7.03 3 12 3z"
@@ -110,7 +114,11 @@ watch(
         </span>
       </button>
 
-      <button type="button" class="bell" aria-label="通知" @click="router.push('/notifications')">
+      <button
+        v-if="auth.role !== 'admin'"
+        type="button"
+        class="bell"
+        aria-label="通知" @click="router.push('/notifications')">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path
             d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 1 0-14 0v5l-1.6 1.6a1 1 0 0 0 .7 1.7h15.8a1 1 0 0 0 .7-1.7L19 16z"

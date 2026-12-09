@@ -160,13 +160,15 @@ docker compose -f docker-compose.prod.yml exec backend node scripts/migrate-pet-
 | 宠物管理 | 搜索宠物、查看送养人、下架违规宠物（待处理申请会以「宠物已下架」结束） |
 | 帖子管理 | 搜索帖子、查看互动数据、删除违规帖子或评论（覆盖审核接口漏掉的内容） |
 
-v2 没有管理员注册入口，用脚本授予角色：
+v2 没有管理员注册入口，用脚本维护角色（管理员不参与送养/领养，也不接收通知与私信）：
 
 ```bash
-docker exec animavita_backend node scripts/make-admin.cjs owner@email.com
+# 设置角色：owner / adopter / admin
+docker exec animavita_backend node scripts/set-role.cjs admin@email.com admin
 ```
 
-退出重新登录后生效。
+退出重新登录后生效。演示环境里 `admin@email.com`（密码同其他演示账号）就是管理员账号，
+`owner@email.com` 保持送养人身份。
 > 这里的实现保证「有审核、有举报、有协议」，不是完整的风控系统。
 ## Contributing
 
