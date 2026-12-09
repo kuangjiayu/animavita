@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../stores/auth'
 import { useNotifications } from '../stores/notifications'
+import { ElMessageBox } from 'element-plus'
 import { request } from '../api'
 import type { Conversation } from '../types/chat'
 
@@ -13,8 +14,19 @@ const notifications = useNotifications()
 
 const chatUnread = ref(0)
 
-function signOut() {
-  auth.signOut()
+async function signOut() {
+  try {
+    await ElMessageBox.confirm('退出后需要重新登录，确定退出吗？', '确认退出', {
+      confirmButtonText: '退出登录',
+      cancelButtonText: '取消',
+      type: 'warning',
+    })
+  } catch {
+    return
+  }
+
+  // 必须等会话清空后再跳转：否则守卫会看到「仍已登录」把 /login 重定向回首页
+  await auth.signOut()
   router.push('/login')
 }
 
