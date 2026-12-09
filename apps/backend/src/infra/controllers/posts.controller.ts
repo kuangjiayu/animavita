@@ -12,6 +12,7 @@ import {
 import { JwtPayload } from '../../auth/strategies/accessToken.strategy';
 import { User } from '../../decorators/user.decorator';
 import { AccessTokenGuard } from '../../guards/accessToken.guard';
+import { MemberGuard } from '../../guards/member.guard';
 import CreatePost from '../../core/application/usecases/community/create-post/create-post';
 import ListPosts from '../../core/application/usecases/community/list-posts/list-posts';
 import GetPost from '../../core/application/usecases/community/get-post/get-post';
@@ -48,6 +49,7 @@ export class PostsController {
   ) {}
 
   @Post()
+  @UseGuards(MemberGuard)
   @UseGuards(AccessTokenGuard)
   async create(@Body() body: CreatePostBody, @User() { sub: userId }: any) {
     return this.createPost.execute(
@@ -87,24 +89,28 @@ export class PostsController {
   }
 
   @Put(':id/like')
+  @UseGuards(MemberGuard)
   @UseGuards(AccessTokenGuard)
   async like(@Param('id') id: string, @User() { sub: userId }: any) {
     return this.setPostLike.execute({ postId: id, liked: true }, userId);
   }
 
   @Delete(':id/like')
+  @UseGuards(MemberGuard)
   @UseGuards(AccessTokenGuard)
   async unlike(@Param('id') id: string, @User() { sub: userId }: any) {
     return this.setPostLike.execute({ postId: id, liked: false }, userId);
   }
 
   @Put(':id/favorite')
+  @UseGuards(MemberGuard)
   @UseGuards(AccessTokenGuard)
   async favorite(@Param('id') id: string, @User() { sub: userId }: any) {
     return this.setPostFavorite.execute({ postId: id, favorited: true }, userId);
   }
 
   @Delete(':id/favorite')
+  @UseGuards(MemberGuard)
   @UseGuards(AccessTokenGuard)
   async unfavorite(@Param('id') id: string, @User() { sub: userId }: any) {
     return this.setPostFavorite.execute({ postId: id, favorited: false }, userId);
@@ -116,6 +122,7 @@ export class PostsController {
   }
 
   @Post(':id/comments')
+  @UseGuards(MemberGuard)
   @UseGuards(AccessTokenGuard)
   async addComment(
     @Param('id') id: string,

@@ -282,7 +282,7 @@ onMounted(async () => {
           </div>
           <el-button v-if="isMine" text type="danger" size="small" @click="remove">删除</el-button>
           <el-button
-            v-else
+            v-else-if="auth.role !== 'admin'"
             text
             size="small"
             class="report-btn"
@@ -310,7 +310,7 @@ onMounted(async () => {
                   <div class="c-top">
                     <span class="c-author">{{ root.authorName || '匿名' }}</span>
                     <span class="c-time">{{ formatTime(root.createdAt) }}</span>
-                    <button type="button" class="c-reply" @click="startReply(root)">回复</button>
+                    <button v-if="auth.role !== 'admin'" type="button" class="c-reply" @click="startReply(root)">回复</button>
                     <button
                       v-if="root.authorId !== auth.userId"
                       type="button"
@@ -344,7 +344,7 @@ onMounted(async () => {
                         回复 @{{ reply.replyToAuthorName || reply.parentAuthorName }}
                       </span>
                       <span class="c-time">{{ formatTime(reply.createdAt) }}</span>
-                      <button type="button" class="c-reply" @click="startReply(reply)">回复</button>
+                      <button v-if="auth.role !== 'admin'" type="button" class="c-reply" @click="startReply(reply)">回复</button>
                       <button
                         v-if="reply.authorId !== auth.userId"
                         type="button"
@@ -374,7 +374,12 @@ onMounted(async () => {
 
         <!-- 底部栏：左侧头像 + 说点什么，右侧互动图标 -->
         <footer class="bar">
-          <button v-if="!editorOpen" type="button" class="trigger" @click="toggleEditor">
+          <button
+            v-if="!editorOpen && auth.role !== 'admin'"
+            type="button"
+            class="trigger"
+            @click="toggleEditor"
+          >
             <span class="trigger-avatar">{{ (auth.name || '我')[0] }}</span>
             <span class="trigger-text">说点什么…</span>
           </button>
@@ -400,7 +405,7 @@ onMounted(async () => {
             </div>
           </div>
 
-          <div v-if="!editorOpen" class="acts">
+          <div v-if="!editorOpen && auth.role !== 'admin'" class="acts">
             <button
               type="button"
               class="act"

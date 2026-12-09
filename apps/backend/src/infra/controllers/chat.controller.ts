@@ -10,6 +10,7 @@ import {
 import { JwtPayload } from '../../auth/strategies/accessToken.strategy';
 import { User } from '../../decorators/user.decorator';
 import { AccessTokenGuard } from '../../guards/accessToken.guard';
+import { MemberGuard } from '../../guards/member.guard';
 import OpenConversation from '../../core/application/usecases/chat/open-conversation/open-conversation';
 import ListConversations from '../../core/application/usecases/chat/list-conversations/list-conversations';
 import ListMessages from '../../core/application/usecases/chat/list-messages/list-messages';
@@ -27,6 +28,7 @@ export class ChatController {
 
   /** 宠物详情页「立即沟通」：拿到或创建会话 */
   @Post('conversations')
+  @UseGuards(MemberGuard)
   async open(
     @Body() body: { petId: string; adopterId?: string },
     @User() { sub }: JwtPayload,
@@ -53,6 +55,7 @@ export class ChatController {
   }
 
   @Post('conversations/:id/messages')
+  @UseGuards(MemberGuard)
   async send(
     @Param('id') id: string,
     @Body() body: { content: string },

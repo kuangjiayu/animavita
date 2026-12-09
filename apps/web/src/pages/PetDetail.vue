@@ -230,7 +230,7 @@ onMounted(async () => {
 
           <div class="actions">
             <el-button
-              v-if="!isOwner && pet.status === 'available'"
+              v-if="!isOwner && pet.status === 'available' && auth.role !== 'admin'"
               type="primary"
               size="large"
               :disabled="applied"
@@ -239,7 +239,7 @@ onMounted(async () => {
               {{ applied ? '已申请' : '申请领养' }}
             </el-button>
             <el-button
-              v-if="!isOwner"
+              v-if="!isOwner && auth.role !== 'admin'"
               type="success"
               size="large"
               :loading="openingChat"
@@ -248,7 +248,7 @@ onMounted(async () => {
               立即沟通
             </el-button>
             <el-button
-              v-if="!isOwner"
+              v-if="!isOwner && auth.role !== 'admin'"
               size="large"
               :loading="favoriting"
               @click="toggleFavorite"

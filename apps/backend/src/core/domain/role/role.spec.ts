@@ -66,4 +66,13 @@ describe('UserRole', () => {
       expect(role.isAdopter).toBe(false);
     });
   });
+
+  describe('isMember', () => {
+    it('is true for owner and adopter but false for admin', () => {
+      expect(UserRole.create('owner').isMember).toBe(true);
+      expect(UserRole.create('adopter').isMember).toBe(true);
+      // 管理员只审核，不算社区成员
+      expect(UserRole.create('admin').isMember).toBe(false);
+    });
+  });
 });

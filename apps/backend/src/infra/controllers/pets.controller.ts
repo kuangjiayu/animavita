@@ -14,6 +14,7 @@ import {
 import { JwtPayload } from '../../auth/strategies/accessToken.strategy';
 import { User } from '../../decorators/user.decorator';
 import { AccessTokenGuard } from '../../guards/accessToken.guard';
+import { MemberGuard } from '../../guards/member.guard';
 import PostPetForAdoption from '../../core/application/usecases/owner/post-pet-for-adoption/post-pet-for-adoption';
 import FindNearestPets from '../../core/application/usecases/adopter/find-nearest-pets/find-nearest-pets';
 import UpdatePostedPet from '../../core/application/usecases/owner/update-posted-pet/update-posted-pet';
@@ -92,12 +93,14 @@ export class PetsController {
 
   @UseGuards(AccessTokenGuard)
   @Put(':id/favorite')
+  @UseGuards(MemberGuard)
   async favorite(@Param('id') id: string, @User() { sub: userId }: JwtPayload) {
     return this.setPetFavorite.execute({ petId: id, favorited: true }, userId);
   }
 
   @UseGuards(AccessTokenGuard)
   @Delete(':id/favorite')
+  @UseGuards(MemberGuard)
   async unfavorite(
     @Param('id') id: string,
     @User() { sub: userId }: JwtPayload,
@@ -141,6 +144,7 @@ export class PetsController {
   }
 
   @Post(':petId/request')
+  @UseGuards(MemberGuard)
   @UseGuards(AccessTokenGuard)
   async requestAdoption(
     @Param('petId') petId: string,

@@ -4,11 +4,13 @@ import { useRouter } from 'vue-router'
 import { request, assetUrl } from '../api'
 import { useAsync } from '../composables/useAsync'
 import AppHeader from '../components/AppHeader.vue'
+import { useAuth } from '../stores/auth'
 import type { Post, PostFeed } from '../types/post'
 
 type Tab = 'all' | 'liked' | 'favorited'
 
 const router = useRouter()
+const auth = useAuth()
 const posts = ref<Post[]>([])
 const nextCursor = ref<string | null>(null)
 const loadingMore = ref(false)
@@ -103,7 +105,13 @@ onMounted(async () => {
         <h2 class="title">宠物社区</h2>
         <p class="sub">晒萌宠、聊养宠经验，所有爱宠人士都能参与</p>
       </div>
-      <el-button type="primary" @click="router.push('/community/new')">发帖</el-button>
+      <el-button
+        v-if="auth.role !== 'admin'"
+        type="primary"
+        @click="router.push('/community/new')"
+      >
+        发帖
+      </el-button>
     </div>
 
     <!-- 三个标签：信息流 / 我点赞过 / 我收藏过 -->

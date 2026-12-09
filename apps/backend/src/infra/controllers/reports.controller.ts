@@ -10,6 +10,7 @@ import {
 import { JwtPayload } from '../../auth/strategies/accessToken.strategy';
 import { User } from '../../decorators/user.decorator';
 import { AccessTokenGuard } from '../../guards/accessToken.guard';
+import { MemberGuard } from '../../guards/member.guard';
 import CreateReport from '../../core/application/usecases/moderation/create-report/create-report';
 import ListReports from '../../core/application/usecases/moderation/list-reports/list-reports';
 import HandleReport from '../../core/application/usecases/moderation/handle-report/handle-report';
@@ -31,6 +32,7 @@ export class ReportsController {
   ) {}
 
   @Post()
+  @UseGuards(MemberGuard)
   async create(@Body() body: CreateReportBody, @User() { sub }: JwtPayload) {
     return this.createReport.execute(body, sub);
   }

@@ -36,6 +36,11 @@ export class UserRole {
     return this.value === UserRoles.Adopter;
   }
 
+  /** 送养人或领养人属于「成员」；管理员只审核，不参与发布与互动 */
+  get isMember() {
+    return this.isOwner || this.isAdopter;
+  }
+
   get isAdmin() {
     return this.value === UserRoles.Admin;
   }
