@@ -202,9 +202,10 @@ onMounted(async () => {
   margin-top: 20px;
 }
 .post-card {
-  margin-bottom: 16px;
+  /* 撑满列高，但用 calc 留出行距：height:100% + margin 会把下一行顶上来 */
+  height: calc(100% - 22px);
+  margin-bottom: 22px;
   cursor: pointer;
-  height: 100%;
   display: flex;
   flex-direction: column;
   transition: transform 180ms ease-out;
