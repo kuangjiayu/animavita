@@ -84,7 +84,7 @@ describe('PostPetForAdoption', () => {
         gender: 'male',
         observations: 'very friendly',
         size: 'medium',
-        photos: [],
+        photos: ['https://example.com/mike.jpg'],
       };
 
       const { id } = await postPetForAdoption.execute(input, user.id);
@@ -98,6 +98,24 @@ describe('PostPetForAdoption', () => {
       expect(pet.gender).toBe(input.gender);
       expect(pet.size).toBe(input.size);
       expect(pet.observations).toBe(input.observations);
+      expect(pet.photos).toEqual(input.photos);
+    });
+
+    it('rejects a pet without a photo', async () => {
+      const input = {
+        name: 'NoPhoto',
+        type: 'dog',
+        maturity: 'adult',
+        breed: 'mutt',
+        gender: 'male',
+        observations: '',
+        size: 'medium',
+        photos: [],
+      };
+
+      await expect(
+        postPetForAdoption.execute(input, user.id),
+      ).rejects.toThrow('At least one photo is required');
     });
   });
 

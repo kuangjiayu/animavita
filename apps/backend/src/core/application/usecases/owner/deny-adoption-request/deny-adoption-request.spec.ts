@@ -71,7 +71,7 @@ describe('DenyAdoptionRequest', () => {
   const createOwnerWithPet = async () => {
     const ownerId = await createOwner();
     const { id: petId } = await postPetForAdoption.execute(
-      adoptionFactory.build(),
+      adoptionFactory.build({ photos: ['https://example.com/pet.jpg'] }),
       ownerId,
     );
     return { ownerId, petId };

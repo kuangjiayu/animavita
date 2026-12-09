@@ -89,9 +89,9 @@ describe.only('FindNearestPets', () => {
   });
 
   describe('radius search', () => {
-    const availablePet1 = petFactory.build();
-    const availablePet2 = petFactory.build();
-    const availablePet3 = petFactory.build();
+    const availablePet1 = petFactory.build({ photos: ['https://example.com/pet.jpg'] });
+    const availablePet2 = petFactory.build({ photos: ['https://example.com/pet.jpg'] });
+    const availablePet3 = petFactory.build({ photos: ['https://example.com/pet.jpg'] });
     let adopterId: string;
 
     beforeEach(async () => {

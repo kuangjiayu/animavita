@@ -17,6 +17,8 @@ import AdoptionRequestRepository, {
 import PetRepository, {
   PET_REPOSITORY,
 } from '../../../repositories/pet.repository';
+import CreateFollowUps from '../../common/create-follow-ups/create-follow-ups';
+import { FOLLOW_UP_REPOSITORY } from '../../../repositories/follow-up.repository';
 
 describe('AcceptAdoptionRequest', () => {
   let app: INestApplication;
@@ -37,6 +39,17 @@ describe('AcceptAdoptionRequest', () => {
         RequestPetAdoption,
         PostPetForAdoption,
         CompleteSignUp,
+        CreateFollowUps,
+        {
+          provide: FOLLOW_UP_REPOSITORY,
+          useValue: {
+            storeMany: jest.fn().mockResolvedValue(undefined),
+            listByAdopter: jest.fn().mockResolvedValue([]),
+            listByPet: jest.fn().mockResolvedValue([]),
+            getById: jest.fn(),
+            store: jest.fn(),
+          },
+        },
       ],
     }).compile();
 
@@ -76,7 +89,7 @@ describe('AcceptAdoptionRequest', () => {
   const createOwnerWithPet = async () => {
     const ownerId = await createOwner();
     const { id: petId } = await postPetForAdoption.execute(
-      adoptionFactory.build(),
+      adoptionFactory.build({ photos: ['https://example.com/pet.jpg'] }),
       ownerId,
     );
     return { ownerId, petId };

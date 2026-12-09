@@ -67,7 +67,7 @@ describe('CancelAdoptionRequest', () => {
   const createPendingRequest = async () => {
     const ownerId = await createUser('owner');
     const { id: petId } = await postPetForAdoption.execute(
-      adoptionFactory.build(),
+      adoptionFactory.build({ photos: ['https://example.com/pet.jpg'] }),
       ownerId,
     );
     const adopterId = await createUser('adopter');

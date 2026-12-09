@@ -59,7 +59,7 @@ describe('UpdatePostedPet', () => {
     beforeEach(async () => {
       const user = await createOwner(user1Mock);
       ownerId = user.id;
-      const input = petFactory.build();
+      const input = petFactory.build({ photos: ['https://example.com/pet.jpg'] });
       const { id } = await postPetForAdoption.execute(input, ownerId);
       petId = id;
     });
@@ -79,7 +79,7 @@ describe('UpdatePostedPet', () => {
     beforeEach(async () => {
       const owner1 = await createOwner(user1Mock);
 
-      const input = petFactory.build();
+      const input = petFactory.build({ photos: ['https://example.com/pet.jpg'] });
       const { id } = await postPetForAdoption.execute(input, owner1.id);
       petId = id;
     });

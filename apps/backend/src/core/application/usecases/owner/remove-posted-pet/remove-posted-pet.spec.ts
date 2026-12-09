@@ -11,6 +11,9 @@ import RemovePostedPet from './remove-posted-pet';
 import { adoptionFactory as petFactory } from '../../../../../../test/factories/adoption';
 import CompleteSignUp from '../../common/complete-sign-up/complete-sign-up';
 import { UserType } from '@animavita/types';
+import PetRepository, {
+  PET_REPOSITORY,
+} from '../../../repositories/pet.repository';
 
 // integration tests
 describe('RemovePostedPet', () => {
@@ -19,6 +22,7 @@ describe('RemovePostedPet', () => {
   let removePostedPet: RemovePostedPet;
   let completeSignUp: CompleteSignUp;
   let userService: UserService;
+  let petRepository: PetRepository;
 
   const createOwner = async (user: UserType) => {
     const created = await userService.create(user);
@@ -44,6 +48,7 @@ describe('RemovePostedPet', () => {
     postPetForAdoption = fixture.get<PostPetForAdoption>(PostPetForAdoption);
     removePostedPet = fixture.get<RemovePostedPet>(RemovePostedPet);
     completeSignUp = fixture.get<CompleteSignUp>(CompleteSignUp);
+    petRepository = fixture.get<PetRepository>(PET_REPOSITORY);
 
     await app.init();
   });
@@ -55,17 +60,18 @@ describe('RemovePostedPet', () => {
     beforeEach(async () => {
       const user = await createOwner(user1Mock);
       ownerId = user.id;
-      const input = petFactory.build();
+      const input = petFactory.build({ photos: ['https://example.com/pet.jpg'] });
       const { id } = await postPetForAdoption.execute(input, ownerId);
       petId = id;
     });
 
-    it('removes the pet', async () => {
+    it('marks the pet as removed instead of deleting it', async () => {
       await removePostedPet.execute({ id: petId }, ownerId);
 
-      await expect(
-        removePostedPet.execute({ id: petId }, ownerId),
-      ).rejects.toThrowError('Pet not found');
+      // 软删除：记录还在，状态变 removed，已有申请仍可解析（ADR-0003）
+      const pet = await petRepository.getById(petId);
+      expect(pet).not.toBeNull();
+      expect(pet.status).toBe('removed');
     });
   });
 
@@ -75,7 +81,7 @@ describe('RemovePostedPet', () => {
     beforeEach(async () => {
       const owner1 = await createOwner(user1Mock);
 
-      const input = petFactory.build();
+      const input = petFactory.build({ photos: ['https://example.com/pet.jpg'] });
       const { id } = await postPetForAdoption.execute(input, owner1.id);
       petId = id;
     });
