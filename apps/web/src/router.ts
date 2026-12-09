@@ -14,6 +14,7 @@ import Chat from './pages/Chat.vue'
 import FollowUps from './pages/FollowUps.vue'
 import Terms from './pages/Terms.vue'
 import Privacy from './pages/Privacy.vue'
+import Admin from './pages/Admin.vue'
 import { useAuth } from './stores/auth'
 
 const router = createRouter({
@@ -33,6 +34,7 @@ const router = createRouter({
     { path: '/terms', name: 'terms', component: Terms },
     { path: '/privacy', name: 'privacy', component: Privacy },
     { path: '/notifications', name: 'notifications', component: Notifications },
+    { path: '/admin', name: 'admin', component: Admin },
     { path: '/follow-ups', name: 'follow-ups', component: FollowUps },
     { path: '/chat', name: 'chat', component: Chat },
     { path: '/chat/:id', name: 'chat-room', component: Chat },

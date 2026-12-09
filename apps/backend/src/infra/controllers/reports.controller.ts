@@ -41,8 +41,13 @@ export class ReportsController {
     return this.listReports.execute(sub);
   }
 
+  /** action: remove = 删除被举报内容，dismiss = 判定不违规 */
   @Patch(':id/handle')
-  async handle(@Param('id') id: string, @User() { sub }: JwtPayload) {
-    return this.handleReport.execute(id, sub);
+  async handle(
+    @Param('id') id: string,
+    @Body() body: { action?: 'remove' | 'dismiss' },
+    @User() { sub }: JwtPayload,
+  ) {
+    return this.handleReport.execute({ reportId: id, action: body?.action ?? 'dismiss' }, sub);
   }
 }

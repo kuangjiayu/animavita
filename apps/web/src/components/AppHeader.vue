@@ -74,6 +74,15 @@ watch(
       <el-button text size="small" @click="router.push('/pets')">宠物</el-button>
       <el-button text size="small" @click="router.push('/community')">社区</el-button>
       <el-button text size="small" @click="router.push('/requests')">我的申请</el-button>
+
+      <el-button
+        v-if="auth.role === 'admin'"
+        text
+        size="small"
+        @click="router.push('/admin')"
+      >
+        管理
+      </el-button>
       <el-button
         v-if="auth.role === 'adopter'"
         text

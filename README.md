@@ -124,6 +124,25 @@ docker compose -f docker-compose.prod.yml exec backend node scripts/migrate-pet-
 
 > 生产环境建议把关键词审核换成专业内容安全服务（文本 + 图片），并补上人工复核队列。
 > 这里的实现保证「有审核、有举报、有协议」，不是完整的风控系统。
+
+### 管理后台
+
+举报处理页面在 `/admin`，仅 `admin` 角色可见（顶栏会出现「管理」入口）。
+页面列出待处理举报，含被举报内容摘要，可执行：
+
+| 操作 | 效果 |
+| --- | --- |
+| 删除内容 | 删除被举报的帖子（连同评论、点赞、收藏、通知一并清理）或评论，并把举报标记为已处理 |
+| 忽略 | 判定不违规，仅把举报标记为已处理 |
+
+v2 没有管理员注册入口，用脚本授予角色：
+
+```bash
+docker exec animavita_backend node scripts/make-admin.cjs owner@email.com
+```
+
+退出重新登录后生效。
+> 这里的实现保证「有审核、有举报、有协议」，不是完整的风控系统。
 ## Contributing
 
 Read the [contribution guidelines](https://github.com/animavita/animavita/blob/v2/CONTRIBUTING.md) before contributing.

@@ -6,6 +6,12 @@ import ReportRepository, {
 import UserRepository, {
   USER_REPOSITORY,
 } from '../../../repositories/user.repository';
+import PostRepository, {
+  POST_REPOSITORY,
+} from '../../../repositories/post.repository';
+import CommentRepository, {
+  COMMENT_REPOSITORY,
+} from '../../../repositories/comment.repository';
 
 export type ReportDto = {
   id: string;
@@ -16,15 +22,21 @@ export type ReportDto = {
   reporterId: string;
   status: string;
   createdAt: string;
+  /** 被举报内容的摘要，方便管理员快速判断（内容可能已被删除） */
+  targetPreview: string;
+  targetExists: boolean;
 };
 
-/** 举报列表与处理：只有 admin 角色可用（v2 不做管理后台，仅保留接口） */
+/** 举报列表：只有 admin 角色可用 */
 @Injectable()
 export default class ListReports {
   constructor(
     @Inject(REPORT_REPOSITORY)
     private readonly reportRepository: ReportRepository,
     @Inject(USER_REPOSITORY) private readonly userRepository: UserRepository,
+    @Inject(POST_REPOSITORY) private readonly postRepository: PostRepository,
+    @Inject(COMMENT_REPOSITORY)
+    private readonly commentRepository: CommentRepository,
   ) {}
 
   async execute(userId: string): Promise<ReportDto[]> {
@@ -36,15 +48,48 @@ export default class ListReports {
 
     const reports = await this.reportRepository.listPending();
 
-    return reports.map((report) => ({
-      id: report.id,
-      targetType: report.targetType,
-      targetId: report.targetId,
-      reason: report.reason,
-      detail: report.detail,
-      reporterId: report.reporterId,
-      status: report.status,
-      createdAt: report.createdAt.toISOString(),
-    }));
+    const items: ReportDto[] = [];
+
+    for (const report of reports) {
+      const preview = await this.previewOf(report.targetType, report.targetId);
+
+      items.push({
+        id: report.id,
+        targetType: report.targetType,
+        targetId: report.targetId,
+        reason: report.reason,
+        detail: report.detail,
+        reporterId: report.reporterId,
+        status: report.status,
+        createdAt: report.createdAt.toISOString(),
+        targetPreview: preview.text,
+        targetExists: preview.exists,
+      });
+    }
+
+    return items;
+  }
+
+  private async previewOf(
+    targetType: 'post' | 'comment',
+    targetId: string,
+  ): Promise<{ text: string; exists: boolean }> {
+    const max = 60;
+
+    if (targetType === 'comment') {
+      const comment = await this.commentRepository.getById(targetId);
+
+      return {
+        exists: Boolean(comment),
+        text: comment ? comment.content.slice(0, max) : '（评论已删除）',
+      };
+    }
+
+    const post = await this.postRepository.getById(targetId);
+
+    return {
+      exists: Boolean(post),
+      text: post ? post.content.slice(0, max) : '（帖子已删除）',
+    };
   }
 }

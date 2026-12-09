@@ -15,6 +15,20 @@ import { POST_REPOSITORY } from '../core/application/repositories/post.repositor
 import { COMMENT_REPOSITORY } from '../core/application/repositories/comment.repository';
 import { UserModule } from './user.module';
 import CreateReport from '../core/application/usecases/moderation/create-report/create-report';
+import MongoPostInteractionRepository from '../infra/repositories/mongo-post-interaction.repository';
+import MongoNotificationRepository from '../infra/repositories/mongo-notification.repository';
+import {
+  MongoPostFavorite,
+  MongoPostLike,
+  PostFavoriteSchema,
+  PostLikeSchema,
+} from '../infra/mongo/schemas/post-interaction.schema';
+import {
+  MongoNotification,
+  NotificationSchema,
+} from '../infra/mongo/schemas/notification.schema';
+import { POST_INTERACTION_REPOSITORY } from '../core/application/repositories/post-interaction.repository';
+import { NOTIFICATION_REPOSITORY } from '../core/application/repositories/notification.repository';
 import ListReports from '../core/application/usecases/moderation/list-reports/list-reports';
 import HandleReport from '../core/application/usecases/moderation/handle-report/handle-report';
 
@@ -29,6 +43,9 @@ import HandleReport from '../core/application/usecases/moderation/handle-report/
       { name: MongoReport.name, schema: ReportSchema },
       { name: MongoPost.name, schema: PostSchema },
       { name: MongoComment.name, schema: CommentSchema },
+      { name: MongoPostLike.name, schema: PostLikeSchema },
+      { name: MongoPostFavorite.name, schema: PostFavoriteSchema },
+      { name: MongoNotification.name, schema: NotificationSchema },
     ]),
   ],
   controllers: [ReportsController],
@@ -39,6 +56,11 @@ import HandleReport from '../core/application/usecases/moderation/handle-report/
     { provide: REPORT_REPOSITORY, useClass: MongoReportRepository },
     { provide: POST_REPOSITORY, useClass: MongoPostRepository },
     { provide: COMMENT_REPOSITORY, useClass: MongoCommentRepository },
+    {
+      provide: POST_INTERACTION_REPOSITORY,
+      useClass: MongoPostInteractionRepository,
+    },
+    { provide: NOTIFICATION_REPOSITORY, useClass: MongoNotificationRepository },
   ],
 })
 export class ReportModule {}
