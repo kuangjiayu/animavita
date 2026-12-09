@@ -31,7 +31,7 @@ export default class CancelAdoptionRequest {
       throw new NotFoundError('User not found');
     }
 
-    if (!adopter.role.canActAsAdopter) {
+    if (!adopter.role.isAdopter) {
       throw new UnauthorizedError(
         'User is not authorized to cancel adoption requests',
       );

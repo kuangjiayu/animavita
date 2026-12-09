@@ -12,6 +12,9 @@ import PostInteractionRepository, {
 import NotificationRepository, {
   NOTIFICATION_REPOSITORY,
 } from '../../../repositories/notification.repository';
+import UserRepository, {
+  USER_REPOSITORY,
+} from '../../../repositories/user.repository';
 
 @Injectable()
 export default class DeletePost {
@@ -24,6 +27,8 @@ export default class DeletePost {
     private readonly interactionRepository: PostInteractionRepository,
     @Inject(NOTIFICATION_REPOSITORY)
     private readonly notificationRepository: NotificationRepository,
+    @Inject(USER_REPOSITORY)
+    private readonly userRepository: UserRepository,
   ) {}
 
   async execute(postId: string, authorId: string) {
@@ -33,8 +38,12 @@ export default class DeletePost {
       throw new NotFoundError('Post not found');
     }
 
-    // 只有作者能删：别人的帖子对你是只读的
-    if (post.authorId !== authorId) {
+    // 作者可以删自己的帖子；管理员可以删除任何违规帖子
+    const user = await this.userRepository.getById(authorId);
+    const isAuthor = post.authorId === authorId;
+    const isAdmin = Boolean(user?.role?.isAdmin);
+
+    if (!isAuthor && !isAdmin) {
       throw new UnauthorizedError("You're not authorized to delete this post");
     }
 

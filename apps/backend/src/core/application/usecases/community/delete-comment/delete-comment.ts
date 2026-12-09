@@ -6,6 +6,9 @@ import CommentRepository, {
 import PostRepository, {
   POST_REPOSITORY,
 } from '../../../repositories/post.repository';
+import UserRepository, {
+  USER_REPOSITORY,
+} from '../../../repositories/user.repository';
 
 @Injectable()
 export default class DeleteComment {
@@ -14,6 +17,8 @@ export default class DeleteComment {
     private readonly commentRepository: CommentRepository,
     @Inject(POST_REPOSITORY)
     private readonly postRepository: PostRepository,
+    @Inject(USER_REPOSITORY)
+    private readonly userRepository: UserRepository,
   ) {}
 
   async execute(commentId: string, userId: string) {
@@ -23,12 +28,15 @@ export default class DeleteComment {
       throw new NotFoundError('Comment not found');
     }
 
-    // 评论作者可以删自己的；帖子作者也可以删自己帖子下的评论（版主语义）
+    // 评论作者可以删自己的；帖子作者可以删自己帖子下的评论（版主语义）；
+    // 管理员可以删除任何违规评论（包括审核接口漏掉的）
     const post = await this.postRepository.getById(comment.postId);
+    const user = await this.userRepository.getById(userId);
     const isCommentAuthor = comment.authorId === userId;
     const isPostAuthor = post?.authorId === userId;
+    const isAdmin = Boolean(user?.role?.isAdmin);
 
-    if (!isCommentAuthor && !isPostAuthor) {
+    if (!isCommentAuthor && !isPostAuthor && !isAdmin) {
       throw new UnauthorizedError("You're not authorized to delete this comment");
     }
 

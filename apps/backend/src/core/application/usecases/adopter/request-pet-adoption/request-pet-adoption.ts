@@ -48,7 +48,7 @@ export default class RequestPetAdoption {
       throw new UnauthorizedError('User has no role assigned');
     }
 
-    if (!user.role.canActAsAdopter) {
+    if (!user.role.isAdopter) {
       throw new UnauthorizedError(
         'User is not authorized to request pet adoption',
       );

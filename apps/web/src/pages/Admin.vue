@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { request } from '../api'
+import { request, assetUrl } from '../api'
 import AppHeader from '../components/AppHeader.vue'
 
 type Report = {
@@ -11,18 +11,45 @@ type Report = {
   targetId: string
   reason: string
   detail: string
-  reporterId: string
   status: string
   createdAt: string
   targetPreview: string
   targetExists: boolean
 }
 
+type AdminPet = {
+  id: string
+  name: string
+  breed: string
+  status: string
+  photo: string
+  ownerId: string
+  ownerName: string
+  createdAt: string
+}
+
+type AdminPost = {
+  id: string
+  content: string
+  image: string
+  authorId: string
+  authorName: string
+  likeCount: number
+  commentCount: number
+  createdAt: string
+}
+
 const router = useRouter()
+
+const tab = ref<'reports' | 'pets' | 'posts'>('reports')
+
 const reports = ref<Report[]>([])
+const pets = ref<AdminPet[]>([])
+const posts = ref<AdminPost[]>([])
+
 const loading = ref(true)
-const error = ref('')
 const busyId = ref('')
+const keyword = ref('')
 
 const reasonText: Record<string, string> = {
   spam: '广告引流',
@@ -31,21 +58,41 @@ const reasonText: Record<string, string> = {
   other: '其他问题',
 }
 
+const petStatusText: Record<string, string> = {
+  available: '待领养',
+  adopted: '已领养',
+  removed: '已下架',
+}
+
+async function loadReports() {
+  reports.value = await request<Report[]>('/reports')
+}
+
+async function loadPets() {
+  const query = keyword.value ? `?q=${encodeURIComponent(keyword.value)}` : ''
+  pets.value = await request<AdminPet[]>(`/admin/pets${query}`)
+}
+
+async function loadPosts() {
+  const query = keyword.value ? `?q=${encodeURIComponent(keyword.value)}` : ''
+  posts.value = await request<AdminPost[]>(`/admin/posts${query}`)
+}
+
 async function load() {
   loading.value = true
-  error.value = ''
-
   try {
-    reports.value = await request<Report[]>('/reports')
+    if (tab.value === 'reports') await loadReports()
+    if (tab.value === 'pets') await loadPets()
+    if (tab.value === 'posts') await loadPosts()
   } catch (e) {
-    error.value = (e as Error).message
+    ElMessage.error((e as Error).message)
   } finally {
     loading.value = false
   }
 }
 
-/** action=remove 删除被举报内容；action=dismiss 判定不违规 */
-async function handle(report: Report, action: 'remove' | 'dismiss') {
+/** 举报处理：remove 删除被举报内容，dismiss 判定不违规 */
+async function handleReport(report: Report, action: 'remove' | 'dismiss') {
   if (busyId.value) return
 
   const label = action === 'remove' ? '删除该内容' : '标记为不违规'
@@ -75,9 +122,61 @@ async function handle(report: Report, action: 'remove' | 'dismiss') {
   }
 }
 
+/** 管理员下架宠物：走的是送养人同一个用例，只是允许非本人操作 */
+async function removePet(pet: AdminPet) {
+  try {
+    await ElMessageBox.confirm(
+      `下架「${pet.name}」后，它的待处理申请会以「宠物已下架」结束。确定下架吗？`,
+      '下架宠物',
+      { confirmButtonText: '下架', cancelButtonText: '取消', type: 'warning' },
+    )
+  } catch {
+    return
+  }
+
+  busyId.value = pet.id
+  try {
+    await request(`/pets/${pet.id}`, { method: 'DELETE' })
+    ElMessage.success('已下架')
+    await load()
+  } catch (e) {
+    ElMessage.error((e as Error).message)
+  } finally {
+    busyId.value = ''
+  }
+}
+
+async function removePost(post: AdminPost) {
+  try {
+    await ElMessageBox.confirm('删除后帖子及其评论、点赞都会一并清理，确定吗？', '删除帖子', {
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+      type: 'warning',
+    })
+  } catch {
+    return
+  }
+
+  busyId.value = post.id
+  try {
+    await request(`/posts/${post.id}`, { method: 'DELETE' })
+    ElMessage.success('已删除')
+    await load()
+  } catch (e) {
+    ElMessage.error((e as Error).message)
+  } finally {
+    busyId.value = ''
+  }
+}
+
 function formatTime(iso: string) {
   return new Date(iso).toLocaleString()
 }
+
+watch(tab, () => {
+  keyword.value = ''
+  load()
+})
 
 onMounted(load)
 </script>
@@ -87,71 +186,164 @@ onMounted(load)
   <div class="page">
     <div class="page-head">
       <div>
-        <h2 class="title">举报处理</h2>
-        <p class="sub">共 {{ reports.length }} 条待处理 · 仅管理员可见</p>
+        <h2 class="title">内容管理</h2>
+        <p class="sub">审核宠物信息与社区内容 · 仅管理员可见</p>
       </div>
       <el-button text @click="load">↻ 刷新</el-button>
     </div>
 
-    <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" class="mt" />
-    <el-skeleton v-else-if="loading" :rows="5" animated class="mt" />
-    <el-empty v-else-if="reports.length === 0" description="没有待处理的举报" class="mt" />
+    <div class="toolbar">
+      <el-radio-group v-model="tab">
+        <el-radio-button value="reports">举报处理</el-radio-button>
+        <el-radio-button value="pets">宠物管理</el-radio-button>
+        <el-radio-button value="posts">帖子管理</el-radio-button>
+      </el-radio-group>
 
-    <ul v-else class="list">
-      <li v-for="report in reports" :key="report.id" class="row">
-        <div class="row-main">
-          <div class="row-top">
-            <el-tag size="small" :type="report.targetType === 'post' ? 'primary' : 'info'" round>
-              {{ report.targetType === 'post' ? '帖子' : '评论' }}
-            </el-tag>
-            <el-tag size="small" type="danger" effect="plain" round>
-              {{ reasonText[report.reason] ?? report.reason }}
-            </el-tag>
-            <span class="time">{{ formatTime(report.createdAt) }}</span>
+      <el-input
+        v-if="tab !== 'reports'"
+        v-model="keyword"
+        placeholder="搜索名称或内容"
+        clearable
+        class="search"
+        @keyup.enter="load"
+        @clear="load"
+      />
+    </div>
+
+    <el-skeleton v-if="loading" :rows="6" animated class="mt" />
+
+    <!-- 举报处理 -->
+    <template v-else-if="tab === 'reports'">
+      <el-empty v-if="reports.length === 0" description="没有待处理的举报" />
+      <ul v-else class="list">
+        <li v-for="report in reports" :key="report.id" class="row">
+          <div class="row-main">
+            <div class="row-top">
+              <el-tag size="small" :type="report.targetType === 'post' ? 'primary' : 'info'" round>
+                {{ report.targetType === 'post' ? '帖子' : '评论' }}
+              </el-tag>
+              <el-tag size="small" type="danger" effect="plain" round>
+                {{ reasonText[report.reason] ?? report.reason }}
+              </el-tag>
+              <span class="time">{{ formatTime(report.createdAt) }}</span>
+            </div>
+            <p class="preview" :class="{ gone: !report.targetExists }">
+              {{ report.targetPreview }}
+            </p>
+            <p v-if="report.detail" class="detail">举报说明：{{ report.detail }}</p>
+          </div>
+          <div class="row-actions">
+            <el-button
+              v-if="report.targetType === 'post' && report.targetExists"
+              text
+              size="small"
+              @click="router.push(`/community/${report.targetId}`)"
+            >
+              查看
+            </el-button>
+            <el-button
+              text
+              size="small"
+              :disabled="busyId === report.id"
+              @click="handleReport(report, 'dismiss')"
+            >
+              忽略
+            </el-button>
+            <el-button
+              text
+              type="danger"
+              size="small"
+              :disabled="busyId === report.id || !report.targetExists"
+              @click="handleReport(report, 'remove')"
+            >
+              删除内容
+            </el-button>
+          </div>
+        </li>
+      </ul>
+    </template>
+
+    <!-- 宠物管理 -->
+    <template v-else-if="tab === 'pets'">
+      <el-empty v-if="pets.length === 0" description="没有匹配的宠物" />
+      <ul v-else class="list">
+        <li v-for="pet in pets" :key="pet.id" class="row">
+          <img v-if="pet.photo" :src="assetUrl(pet.photo)" class="thumb" alt="" />
+          <div v-else class="thumb thumb-empty">🐾</div>
+
+          <div class="row-main">
+            <div class="row-top">
+              <span class="pet-name">{{ pet.name }}</span>
+              <span class="pet-breed">{{ pet.breed }}</span>
+              <el-tag
+                size="small"
+                round
+                :type="pet.status === 'available' ? 'success' : 'info'"
+              >
+                {{ petStatusText[pet.status] ?? pet.status }}
+              </el-tag>
+              <span class="time">{{ formatTime(pet.createdAt) }}</span>
+            </div>
+            <p class="detail">送养人：{{ pet.ownerName }}</p>
           </div>
 
-          <p class="preview" :class="{ gone: !report.targetExists }">
-            {{ report.targetPreview }}
-          </p>
+          <div class="row-actions">
+            <el-button text size="small" @click="router.push(`/pets/${pet.id}`)">
+              查看
+            </el-button>
+            <el-button
+              text
+              type="danger"
+              size="small"
+              :disabled="busyId === pet.id || pet.status !== 'available'"
+              @click="removePet(pet)"
+            >
+              下架
+            </el-button>
+          </div>
+        </li>
+      </ul>
+    </template>
 
-          <p v-if="report.detail" class="detail">举报说明：{{ report.detail }}</p>
-        </div>
+    <!-- 帖子管理 -->
+    <template v-else>
+      <el-empty v-if="posts.length === 0" description="没有匹配的帖子" />
+      <ul v-else class="list">
+        <li v-for="post in posts" :key="post.id" class="row">
+          <img v-if="post.image" :src="assetUrl(post.image)" class="thumb" alt="" />
+          <div v-else class="thumb thumb-empty">文</div>
 
-        <div class="row-actions">
-          <el-button
-            v-if="report.targetType === 'post' && report.targetExists"
-            text
-            size="small"
-            @click="router.push(`/community/${report.targetId}`)"
-          >
-            查看
-          </el-button>
-          <el-button
-            text
-            size="small"
-            :disabled="busyId === report.id"
-            @click="handle(report, 'dismiss')"
-          >
-            忽略
-          </el-button>
-          <el-button
-            text
-            type="danger"
-            size="small"
-            :disabled="busyId === report.id || !report.targetExists"
-            @click="handle(report, 'remove')"
-          >
-            删除内容
-          </el-button>
-        </div>
-      </li>
-    </ul>
+          <div class="row-main">
+            <p class="preview">{{ post.content }}</p>
+            <p class="detail">
+              {{ post.authorName }} · ♡ {{ post.likeCount }} · 💬 {{ post.commentCount }} ·
+              {{ formatTime(post.createdAt) }}
+            </p>
+          </div>
+
+          <div class="row-actions">
+            <el-button text size="small" @click="router.push(`/community/${post.id}`)">
+              查看
+            </el-button>
+            <el-button
+              text
+              type="danger"
+              size="small"
+              :disabled="busyId === post.id"
+              @click="removePost(post)"
+            >
+              删除
+            </el-button>
+          </div>
+        </li>
+      </ul>
+    </template>
   </div>
 </template>
 
 <style scoped>
 .page {
-  max-width: 900px;
+  max-width: 960px;
   margin: 0 auto;
   padding: 24px 24px 48px;
 }
@@ -170,25 +362,49 @@ onMounted(load)
   font-size: 13px;
   color: var(--color-muted-foreground, #475569);
 }
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+}
+.search {
+  max-width: 260px;
+}
 .mt {
   margin-top: 18px;
 }
 .list {
   list-style: none;
-  margin: 18px 0 0;
+  margin: 16px 0 0;
   padding: 0;
 }
 .row {
   display: flex;
   align-items: flex-start;
-  gap: 14px;
-  padding: 14px 16px;
+  gap: 12px;
+  padding: 12px 16px;
   border: 1px solid var(--color-border, #fed7aa);
   border-radius: 12px;
   background: #fff;
 }
 .row + .row {
   margin-top: 10px;
+}
+.thumb {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: #fde7c8;
+}
+.thumb-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  color: #b45309;
 }
 .row-main {
   flex: 1;
@@ -199,16 +415,30 @@ onMounted(load)
   align-items: center;
   gap: 8px;
 }
+.pet-name {
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--color-foreground, #7c2d12);
+}
+.pet-breed {
+  font-size: 13px;
+  color: var(--color-muted-foreground, #475569);
+}
 .time {
   margin-left: auto;
   font-size: 12px;
   color: #9ca3af;
 }
 .preview {
-  margin: 10px 0 0;
+  margin: 0;
   font-size: 14px;
   line-height: 1.7;
   color: var(--color-foreground, #7c2d12);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .preview.gone {
   color: #9ca3af;

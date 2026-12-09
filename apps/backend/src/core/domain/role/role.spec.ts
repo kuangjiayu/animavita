@@ -57,12 +57,13 @@ describe('UserRole', () => {
   });
 
   describe('when the role is admin', () => {
-    it('can act as both owner and adopter', () => {
+    it('is admin but neither owner nor adopter', () => {
       const role = UserRole.create('admin');
 
       expect(role.isAdmin).toBe(true);
-      expect(role.canActAsOwner).toBe(true);
-      expect(role.canActAsAdopter).toBe(true);
+      // 管理员只负责审核，不参与送养与领养
+      expect(role.isOwner).toBe(false);
+      expect(role.isAdopter).toBe(false);
     });
   });
 });

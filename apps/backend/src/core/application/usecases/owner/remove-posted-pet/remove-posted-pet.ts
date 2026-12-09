@@ -31,7 +31,11 @@ export default class RemovePostedPet {
       throw new NotFoundError('Pet not found');
     }
 
-    if (owner.id !== pet.ownerId) {
+    // 送养人可以下架自己的宠物；管理员可以下架任何违规宠物
+    const isOwner = pet.ownerId === ownerId;
+    const isAdmin = Boolean(owner?.role?.isAdmin);
+
+    if (!isOwner && !isAdmin) {
       throw new UnauthorizedError("You're not authorized to remove this pet");
     }
 
@@ -39,7 +43,7 @@ export default class RemovePostedPet {
     pet.markRemoved();
     await this.petRepository.store(pet);
 
-    // CONTEXT.md: 撤下发布时，这只宠物下所有 pending 申请以 pet_removed 结束
+    // CONTEXT.md：撤下发布时，这只宠物下所有 pending 申请以 pet_removed 结束
     const pending =
       await this.adoptionRequestRepository.getPendingByPetId(pet.id);
 

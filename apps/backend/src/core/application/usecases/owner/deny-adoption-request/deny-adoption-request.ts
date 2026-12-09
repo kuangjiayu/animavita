@@ -32,7 +32,7 @@ export default class DenyAdoptionRequest {
       throw new NotFoundError('User not found');
     }
 
-    if (!owner.role.canActAsOwner) {
+    if (!owner.role.isOwner) {
       throw new UnauthorizedError(
         'User is not authorized to deny adoption requests',
       );

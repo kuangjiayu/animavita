@@ -41,7 +41,7 @@ export default class PostPetForAdoption {
       throw new UnauthorizedError('User has no role assigned');
     }
 
-    if (!user.role.canActAsOwner) {
+    if (!user.role.isOwner) {
       throw new UnauthorizedError(
         'User is not authorized to post a pet for adoption',
       );

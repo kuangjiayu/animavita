@@ -12,6 +12,7 @@ import { FollowUpModule } from './follow-up.module';
 import { HealthController } from '../infra/controllers/health.controller';
 import { ReportModule } from './report.module';
 import { ModerationModule } from './moderation.module';
+import { AdminModule } from './admin.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { ModerationModule } from './moderation.module';
     ChatModule,
     FollowUpModule,
     ReportModule,
+    AdminModule,
   ],
   controllers: [HealthController],
   providers: [],

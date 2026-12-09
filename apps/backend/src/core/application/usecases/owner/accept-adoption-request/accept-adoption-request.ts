@@ -36,7 +36,7 @@ export default class AcceptAdoptionRequest {
     }
 
     // ② 只有 owner 角色能对申请做决定（adopter 只能取消自己的申请）
-    if (!owner.role.canActAsOwner) {
+    if (!owner.role.isOwner) {
       throw new UnauthorizedError(
         'User is not authorized to accept adoption requests',
       );
