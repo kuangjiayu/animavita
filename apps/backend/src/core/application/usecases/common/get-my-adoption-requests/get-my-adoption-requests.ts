@@ -25,12 +25,13 @@ export default class GetMyAdoptionRequests {
       throw new NotFoundError('User not found');
     }
 
-    if (user.role.isAdopter) {
-      return this.adoptionRequestDao.getByAdopter(userId);
+    // 先判送养人视角：管理员既是后台账号，也常常是送养人本人
+    if (user.role.canActAsOwner) {
+      return this.adoptionRequestDao.getByOwner(userId);
     }
 
-    if (user.role.isOwner) {
-      return this.adoptionRequestDao.getByOwner(userId);
+    if (user.role.canActAsAdopter) {
+      return this.adoptionRequestDao.getByAdopter(userId);
     }
 
     return [];

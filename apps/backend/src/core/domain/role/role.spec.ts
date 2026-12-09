@@ -55,4 +55,14 @@ describe('UserRole', () => {
       expect(role.isAdopter).toBe(false);
     });
   });
+
+  describe('when the role is admin', () => {
+    it('can act as both owner and adopter', () => {
+      const role = UserRole.create('admin');
+
+      expect(role.isAdmin).toBe(true);
+      expect(role.canActAsOwner).toBe(true);
+      expect(role.canActAsAdopter).toBe(true);
+    });
+  });
 });
