@@ -46,6 +46,15 @@ body {
   font-family: var(--font-body);
 }
 
+/*
+ * 登录页是浅灰底，而 body 是暖橙底。滚动条占位区（gutter）由 html 的
+ * 画布绘制，不跟着页面走，所以这里把 html 底色也切成浅灰，
+ * 否则登录页右侧会露出一条橙色。
+ */
+html:has(.login-wrap) {
+  background: #f5f7fa;
+}
+
 h1,
 h2,
 h3,

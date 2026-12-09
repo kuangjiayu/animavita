@@ -1,3 +1,22 @@
+/*
+ * 长短页面切换时，滚动条的出现/消失会改变视口宽度，整页会左右抖一下。
+ * 这里让滚动条常驻：所有页面宽度一致，不会因为页面内容多少而横移。
+ * 注：只写 scrollbar-gutter: stable 不够——Chrome 在根元素上只在真正
+ * 出现滚动条时才占位，短页面仍会差一个滚动条宽度，所以用 scroll 强制。
+ */
+html {
+  overflow-y: scroll;
+}
+
+/*
+ * Element Plus 打开弹窗时会给 body 加 overflow:hidden，并把 body 宽度
+ * 减去一个滚动条宽度来"补偿"。我们已经在 html 上预留了滚动条空间，
+ * 再减一次会让内容在弹窗打开瞬间左移，所以这里保持宽度不变。
+ */
+body.el-popup-parent--hidden {
+  width: auto !important;
+}
+
 :root {
   --text: #6b6375;
   --text-h: #08060d;
@@ -157,11 +176,11 @@ code {
 }
 
 #app {
-  width: 1126px;
+  /* 铺满视口：原来这里残留了 Vite 模板的 1126px 定宽和左右边框，
+     宽屏下会把整站缩成中间一条，和全宽的顶栏/背景不一致 */
   max-width: 100%;
   margin: 0 auto;
   text-align: center;
-  border-inline: 1px solid var(--border);
   min-height: 100svh;
   display: flex;
   flex-direction: column;

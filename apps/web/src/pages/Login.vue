@@ -51,7 +51,8 @@ async function submit() {
 
 <style scoped>
 .login-wrap {
-  min-height: 100vh;
+  /* svh 是"可见视口高度"，移动端地址栏收起/展开时不会多出一条滚动条 */
+  min-height: 100svh;
   display: flex;
   align-items: center;
   justify-content: center;

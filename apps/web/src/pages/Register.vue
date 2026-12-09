@@ -134,7 +134,8 @@ async function submit() {
 
 <style scoped>
 .register-wrap {
-  min-height: 100vh;
+  /* 与 Login 一致：按可见视口算高度，避免移动端多出滚动条 */
+  min-height: 100svh;
   display: flex;
   align-items: center;
   justify-content: center;
