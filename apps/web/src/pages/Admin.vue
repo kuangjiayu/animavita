@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { request, assetUrl } from '../api'
@@ -11,7 +11,10 @@ type Report = {
   targetId: string
   reason: string
   detail: string
-  status: string
+  status: 'pending' | 'handled'
+  /** 处理动作：remove = 已删除内容，dismiss = 已忽略；旧数据可能为 null */
+  handledAction: 'remove' | 'dismiss' | null
+  handledAt: string | null
   createdAt: string
   targetPreview: string
   targetExists: boolean
@@ -64,6 +67,26 @@ const petStatusText: Record<string, string> = {
   removed: '已下架',
 }
 
+/** 待处理排前面，处理过的记录继续留在列表里（不消失） */
+const sortedReports = computed(() =>
+  [...reports.value].sort((a, b) => {
+    if (a.status !== b.status) return a.status === 'pending' ? -1 : 1
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  }),
+)
+
+function reportResultText(report: Report) {
+  if (report.status === 'pending') return '待处理'
+  if (report.handledAction === 'remove') return '已删除内容'
+  if (report.handledAction === 'dismiss') return '已忽略'
+  return '已处理'
+}
+
+function reportResultType(report: Report): 'warning' | 'danger' | 'info' {
+  if (report.status === 'pending') return 'warning'
+  return report.handledAction === 'remove' ? 'danger' : 'info'
+}
+
 async function loadReports() {
   reports.value = await request<Report[]>('/reports')
 }
@@ -114,7 +137,8 @@ async function handleReport(report: Report, action: 'remove' | 'dismiss') {
       body: JSON.stringify({ action }),
     })
     ElMessage.success(action === 'remove' ? '内容已删除' : '已标记处理')
-    await load()
+    // 只刷新列表，不切骨架屏：处理结果要留在原来的位置附近
+    await loadReports()
   } catch (e) {
     ElMessage.error((e as Error).message)
   } finally {
@@ -214,9 +238,9 @@ onMounted(load)
 
     <!-- 举报处理 -->
     <template v-else-if="tab === 'reports'">
-      <el-empty v-if="reports.length === 0" description="没有待处理的举报" />
+      <el-empty v-if="sortedReports.length === 0" description="还没有举报记录" />
       <ul v-else class="list">
-        <li v-for="report in reports" :key="report.id" class="row">
+        <li v-for="report in sortedReports" :key="report.id" class="row">
           <div class="row-main">
             <div class="row-top">
               <el-tag size="small" :type="report.targetType === 'post' ? 'primary' : 'info'" round>
@@ -225,7 +249,20 @@ onMounted(load)
               <el-tag size="small" type="danger" effect="plain" round>
                 {{ reasonText[report.reason] ?? report.reason }}
               </el-tag>
-              <span class="time">{{ formatTime(report.createdAt) }}</span>
+              <el-tag
+                size="small"
+                :type="reportResultType(report)"
+                effect="plain"
+                round
+              >
+                {{ reportResultText(report) }}
+              </el-tag>
+              <span class="time">
+                {{ formatTime(report.createdAt) }}
+                <template v-if="report.handledAt">
+                  · 处理于 {{ formatTime(report.handledAt) }}
+                </template>
+              </span>
             </div>
             <p class="preview" :class="{ gone: !report.targetExists }">
               {{ report.targetPreview }}
@@ -241,23 +278,25 @@ onMounted(load)
             >
               查看
             </el-button>
-            <el-button
-              text
-              size="small"
-              :disabled="busyId === report.id"
-              @click="handleReport(report, 'dismiss')"
-            >
-              忽略
-            </el-button>
-            <el-button
-              text
-              type="danger"
-              size="small"
-              :disabled="busyId === report.id || !report.targetExists"
-              @click="handleReport(report, 'remove')"
-            >
-              删除内容
-            </el-button>
+            <template v-if="report.status === 'pending'">
+              <el-button
+                text
+                size="small"
+                :disabled="busyId === report.id"
+                @click="handleReport(report, 'dismiss')"
+              >
+                忽略
+              </el-button>
+              <el-button
+                text
+                type="danger"
+                size="small"
+                :disabled="busyId === report.id || !report.targetExists"
+                @click="handleReport(report, 'remove')"
+              >
+                删除内容
+              </el-button>
+            </template>
           </div>
         </li>
       </ul>

@@ -60,14 +60,29 @@ export default class HandleReport {
       throw new NotFoundError('Report not found');
     }
 
+    if (report.status === 'handled') {
+      // 幂等：已处理过的举报再次提交时不再动内容，直接返回第一次的结果
+      return {
+        id: report.id,
+        status: report.status,
+        action: report.handledAction,
+        handledAt: report.handledAt?.toISOString() ?? null,
+      };
+    }
+
     if (action === 'remove') {
       await this.removeContent(report.targetType, report.targetId);
     }
 
-    report.handle();
+    report.handle(action);
     await this.reportRepository.store(report);
 
-    return { id: report.id, status: report.status, action };
+    return {
+      id: report.id,
+      status: report.status,
+      action: report.handledAction,
+      handledAt: report.handledAt?.toISOString() ?? null,
+    };
   }
 
   private async removeContent(

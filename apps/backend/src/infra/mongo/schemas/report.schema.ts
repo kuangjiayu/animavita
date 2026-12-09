@@ -21,6 +21,16 @@ export class MongoReport {
 
   @Prop({ required: true, enum: ['pending', 'handled'], default: 'pending' })
   status: 'pending' | 'handled';
+
+  /**
+   * 处理动作，历史数据可能为 null（只有已处理但没记录动作）。
+   * 不设 default: null —— Mongoose 的 enum 校验不接受 null，缺省字段即可。
+   */
+  @Prop({ type: String, enum: ['remove', 'dismiss'] })
+  handledAction: 'remove' | 'dismiss' | null;
+
+  @Prop({ type: Date })
+  handledAt: Date | null;
 }
 
 export type ReportDocument = HydratedDocument<MongoReport> &

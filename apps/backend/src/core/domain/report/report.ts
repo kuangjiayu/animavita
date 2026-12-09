@@ -3,6 +3,7 @@ import { EntityError } from '../errors';
 export type ReportTargetType = 'post' | 'comment';
 export type ReportReason = 'spam' | 'abuse' | 'illegal' | 'other';
 export type ReportStatus = 'pending' | 'handled';
+export type ReportAction = 'remove' | 'dismiss';
 
 const TARGET_TYPES: ReportTargetType[] = ['post', 'comment'];
 const REASONS: ReportReason[] = ['spam', 'abuse', 'illegal', 'other'];
@@ -16,6 +17,8 @@ type Attributes = {
   reason: string;
   detail?: string;
   status?: string;
+  handledAction?: string | null;
+  handledAt?: Date | null;
   createdAt?: Date;
 };
 
@@ -28,6 +31,8 @@ export default class Report {
   readonly reason: ReportReason;
   readonly detail: string;
   private _status: ReportStatus;
+  private _handledAction: ReportAction | null;
+  private _handledAt: Date | null;
   readonly createdAt: Date;
 
   private constructor(attributes: Attributes) {
@@ -60,6 +65,9 @@ export default class Report {
     this.reason = attributes.reason as ReportReason;
     this.detail = detail;
     this._status = (attributes.status as ReportStatus) ?? 'pending';
+    this._handledAction =
+      (attributes.handledAction as ReportAction | null) ?? null;
+    this._handledAt = attributes.handledAt ?? null;
     this.createdAt = attributes.createdAt ?? new Date();
   }
 
@@ -67,8 +75,25 @@ export default class Report {
     return this._status;
   }
 
-  handle() {
+  /** 处理动作：remove = 删除内容，dismiss = 忽略；未处理时为 null */
+  get handledAction(): ReportAction | null {
+    return this._handledAction;
+  }
+
+  get handledAt(): Date | null {
+    return this._handledAt;
+  }
+
+  /**
+   * 标记已处理并记录动作。重复处理不覆盖第一次的结果，
+   * 避免管理员误点两次把「已删除内容」改成「已忽略」。
+   */
+  handle(action: ReportAction) {
+    if (this._status === 'handled') return;
+
     this._status = 'handled';
+    this._handledAction = action;
+    this._handledAt = new Date();
   }
 
   static create(attributes: Attributes): Report {

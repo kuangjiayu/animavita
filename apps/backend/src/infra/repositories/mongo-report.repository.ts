@@ -21,6 +21,8 @@ export default class MongoReportRepository implements ReportRepository {
       reason: document.reason,
       detail: document.detail,
       status: document.status,
+      handledAction: document.handledAction ?? null,
+      handledAt: document.handledAt ? new Date(document.handledAt) : null,
       createdAt: new Date(document.createdAt as unknown as string),
     });
   }
@@ -29,6 +31,8 @@ export default class MongoReportRepository implements ReportRepository {
     if (report.id && isValidObjectId(report.id)) {
       await this.reportModel.findByIdAndUpdate(report.id, {
         status: report.status,
+        handledAction: report.handledAction,
+        handledAt: report.handledAt,
       });
 
       return { id: report.id };
@@ -54,9 +58,9 @@ export default class MongoReportRepository implements ReportRepository {
     return document ? this.toEntity(document) : null;
   }
 
-  async listPending(limit = 100): Promise<Report[]> {
+  async listAll(limit = 100): Promise<Report[]> {
     const documents = await this.reportModel
-      .find({ status: 'pending' })
+      .find()
       .sort({ createdAt: -1 })
       .limit(limit);
 

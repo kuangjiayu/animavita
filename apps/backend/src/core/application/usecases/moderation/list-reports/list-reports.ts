@@ -21,6 +21,9 @@ export type ReportDto = {
   detail: string;
   reporterId: string;
   status: string;
+  /** 处理动作：remove = 已删除内容，dismiss = 已忽略；历史数据可能为 null */
+  handledAction: 'remove' | 'dismiss' | null;
+  handledAt: string | null;
   createdAt: string;
   /** 被举报内容的摘要，方便管理员快速判断（内容可能已被删除） */
   targetPreview: string;
@@ -46,7 +49,13 @@ export default class ListReports {
       throw new UnauthorizedError('Only administrators can review reports');
     }
 
-    const reports = await this.reportRepository.listPending();
+    const reports = await this.reportRepository.listAll();
+
+    // 待处理排前面；同一组内保持仓储的 createdAt 倒序（sort 是稳定的）
+    reports.sort(
+      (a, b) =>
+        Number(a.status === 'handled') - Number(b.status === 'handled'),
+    );
 
     const items: ReportDto[] = [];
 
@@ -61,6 +70,8 @@ export default class ListReports {
         detail: report.detail,
         reporterId: report.reporterId,
         status: report.status,
+        handledAction: report.handledAction,
+        handledAt: report.handledAt?.toISOString() ?? null,
         createdAt: report.createdAt.toISOString(),
         targetPreview: preview.text,
         targetExists: preview.exists,
