@@ -12,10 +12,15 @@ const router = useRouter()
 const auth = useAuth()
 
 const isAdopter = computed(() => auth.role === 'adopter')
-const title = computed(() => (isAdopter.value ? '附近的宠物' : '我的宠物'))
-const subtitle = computed(() =>
-  isAdopter.value ? '按距离推荐，可申请领养' : '你发布的宠物，点卡片查看详情',
+const isAdmin = computed(() => auth.role === 'admin')
+
+const title = computed(() =>
+  isAdmin.value ? '全部宠物' : isAdopter.value ? '附近的宠物' : '我的宠物',
 )
+const subtitle = computed(() => {
+  if (isAdmin.value) return '审核视图，仅可查看，点卡片查看详情'
+  return isAdopter.value ? '按距离推荐，可申请领养' : '你发布的宠物，点卡片查看详情'
+})
 
 const filters = reactive({
   type: '',
@@ -36,10 +41,11 @@ function buildQuery() {
   return `/pets/nearMe?${params.toString()}`
 }
 
-// 同一份 UI，两种数据源：主人看自己的，领养人看附近的（后端自动排除自己发的和已申请过的）
-const { data: pets, loading, error, run: fetchPets } = useAsync<Pet[]>(() =>
-  request<Pet[]>(isAdopter.value ? buildQuery() : '/pets/my'),
-)
+// 同一份 UI，三种数据源：管理员看全部（只读），主人看自己的，领养人看附近的
+const { data: pets, loading, error, run: fetchPets } = useAsync<Pet[]>(() => {
+  if (isAdmin.value) return request<Pet[]>('/admin/pets?limit=100')
+  return request<Pet[]>(isAdopter.value ? buildQuery() : '/pets/my')
+})
 
 async function load() {
   await auth.loadRole()

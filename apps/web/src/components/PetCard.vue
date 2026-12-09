@@ -62,6 +62,7 @@ function onKeydown(event: KeyboardEvent) {
     <div class="body">
       <h3 class="pet-name">{{ pet.name }}</h3>
       <p class="pet-breed">{{ pet.breed }}</p>
+      <p v-if="pet.ownerName" class="pet-owner">送养人：{{ pet.ownerName }}</p>
 
       <div class="tags">
         <el-tag size="small" type="success" effect="plain" round>
@@ -118,6 +119,11 @@ function onKeydown(event: KeyboardEvent) {
 .pet-breed {
   margin: 4px 0 10px;
   font-size: 13px;
+  color: var(--color-muted-foreground, #475569);
+}
+.pet-owner {
+  margin: -4px 0 10px;
+  font-size: 12px;
   color: var(--color-muted-foreground, #475569);
 }
 .tags {

@@ -4,7 +4,6 @@ import { isAdminForbiddenPath } from './roles'
 describe('isAdminForbiddenPath', () => {
   it('blocks member-only pages', () => {
     const blocked = [
-      '/pets',
       '/pets/new',
       '/pets/favorites',
       '/requests',
@@ -23,6 +22,7 @@ describe('isAdminForbiddenPath', () => {
   it('allows the pages an admin needs for review', () => {
     const allowed = [
       '/admin',
+      '/pets',
       '/community',
       '/community/post-1',
       '/pets/pet-1',

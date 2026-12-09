@@ -51,8 +51,13 @@ export default class MongoAdminModerationDao implements AdminModerationDao {
       id: pet._id.toString(),
       name: pet.name,
       breed: pet.breed,
+      // 只读列表直接复用宠物卡片，所以把卡片需要的字段一并带上
+      type: pet.type,
+      size: pet.size,
+      maturity: pet.maturity,
       status: pet.status ?? 'available',
       photo: pet.photos?.[0] ?? '',
+      photos: pet.photos ?? [],
       ownerId: pet.user?.toString() ?? '',
       ownerName: ownerNames.get(pet.user?.toString() ?? '') ?? '未知用户',
       createdAt: new Date(pet.createdAt as unknown as string).toISOString(),

@@ -7,6 +7,8 @@ export type Pet = {
   maturity: string
   photos: string[]
   status: 'available' | 'adopted' | 'removed'
+  /** 仅管理端列表会带：送养人名字，普通列表不返回 */
+  ownerName?: string
 }
 
 export type PetDetail = Pet & {

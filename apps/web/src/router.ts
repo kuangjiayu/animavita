@@ -52,18 +52,32 @@ router.beforeEach(async (to) => {
   if (!auth.token && !isPublic) return '/login'
   if (auth.token && isAuthPage) return '/pets'
 
-  if (auth.token && isAdminForbiddenPath(to.path)) {
-    // 登录时角色缓存会被清空，这里按需补拉一次：
-    // 否则管理员会先看到「我的宠物」再被踢走，按钮仍会闪一下。
-    let role = auth.role
-    if (!role) {
+  if (auth.token && !auth.role) {
+    // 登录时角色缓存会被清空：
+    // - 列表页要按角色决定标题与数据源
+    // - 管理页与成员页要按角色决定是否放行
+    const needsRole =
+      to.path === '/pets' ||
+      to.path === '/admin' ||
+      isAdminForbiddenPath(to.path)
+
+    if (needsRole) {
       try {
-        role = await auth.loadRole()
+        await auth.loadRole()
       } catch {
-        role = ''
+        // 网络失败时保持空角色：列表页会进入错误态，管理页会被下面的判断挡回
       }
     }
-    if (role === 'admin') return '/admin'
+  }
+
+  // 管理后台只对 admin 开放；普通用户回宠物列表，避免接口 401 把人登出
+  if (auth.token && to.path === '/admin' && auth.role !== 'admin') {
+    return '/pets'
+  }
+
+  // 成员专属页面：管理员回审核后台
+  if (auth.token && isAdminForbiddenPath(to.path) && auth.role === 'admin') {
+    return '/admin'
   }
 })
 
