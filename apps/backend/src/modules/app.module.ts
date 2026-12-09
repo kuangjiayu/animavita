@@ -11,6 +11,7 @@ import { ChatModule } from './chat.module';
 import { FollowUpModule } from './follow-up.module';
 import { HealthController } from '../infra/controllers/health.controller';
 import { ReportModule } from './report.module';
+import { ModerationModule } from './moderation.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { ReportModule } from './report.module';
     AuthModule,
     GeolocationModule,
     StorageModule,
+    ModerationModule,
     CommunityModule,
     ChatModule,
     FollowUpModule,

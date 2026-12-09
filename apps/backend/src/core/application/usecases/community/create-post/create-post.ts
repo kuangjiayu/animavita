@@ -1,7 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import Post from '../../../../domain/post/post';
 import { NotFoundError } from '../../../../domain/errors';
-import { assertCleanText } from '../../../../domain/moderation/banned-words';
+import {
+  CONTENT_MODERATION,
+  ContentModerationProvider,
+} from '../../../services/content-moderation.service';
 import PostRepository, {
   POST_REPOSITORY,
 } from '../../../repositories/post.repository';
@@ -21,6 +24,8 @@ export default class CreatePost {
     private readonly postRepository: PostRepository,
     @Inject(USER_REPOSITORY)
     private readonly userRepository: UserRepository,
+    @Inject(CONTENT_MODERATION)
+    private readonly moderation: ContentModerationProvider,
   ) {}
 
   async execute(input: CreatePostInput, authorId: string) {
@@ -30,8 +35,9 @@ export default class CreatePost {
       throw new NotFoundError('User not found');
     }
 
-    // 先过内容审核，再走领域规则
-    assertCleanText(input.content);
+    // 先过内容审核（文本 + 图片），再走领域规则
+    await this.moderation.checkText(input.content);
+    await this.moderation.checkImages(input.images ?? []);
 
     // 规则都在实体里：内容非空、不超过 2000 字、最多 9 张图
     const post = Post.create({

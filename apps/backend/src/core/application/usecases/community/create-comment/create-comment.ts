@@ -1,7 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import Comment from '../../../../domain/comment/comment';
 import { EntityError, NotFoundError } from '../../../../domain/errors';
-import { assertCleanText } from '../../../../domain/moderation/banned-words';
+import {
+  CONTENT_MODERATION,
+  ContentModerationProvider,
+} from '../../../services/content-moderation.service';
 import CommentRepository, {
   COMMENT_REPOSITORY,
 } from '../../../repositories/comment.repository';
@@ -24,6 +27,8 @@ export default class CreateComment {
     @Inject(POST_REPOSITORY)
     private readonly postRepository: PostRepository,
     private readonly notificationService: NotificationService,
+    @Inject(CONTENT_MODERATION)
+    private readonly moderation: ContentModerationProvider,
   ) {}
 
   async execute({ postId, content, parentId }: Input, authorId: string) {
@@ -33,7 +38,7 @@ export default class CreateComment {
       throw new NotFoundError('Post not found');
     }
 
-    assertCleanText(content);
+    await this.moderation.checkText(content);
 
     // 两个概念要分开：
     // - parentId（根评论）：决定这条回复挂在谁下面，保证只有两层
