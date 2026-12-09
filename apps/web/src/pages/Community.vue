@@ -138,7 +138,21 @@ onMounted(async () => {
             fit="cover"
             class="cover"
             loading="lazy"
-          />
+          >
+            <template #error>
+              <div class="cover-text">
+                <span class="cover-icon">🐾</span>
+                <span>图片加载失败</span>
+              </div>
+            </template>
+          </el-image>
+
+          <!-- 纯文字帖子也给一块同高度的封面，避免网格高低不齐 -->
+          <div v-else class="cover-text">
+            <span class="cover-quote">“</span>
+            <span class="cover-hint">纯文字分享</span>
+          </div>
+
           <div class="body">
             <p class="content">{{ post.content }}</p>
             <div class="meta">
@@ -190,6 +204,9 @@ onMounted(async () => {
 .post-card {
   margin-bottom: 16px;
   cursor: pointer;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
   transition: transform 180ms ease-out;
 }
 .post-card:hover {
@@ -202,6 +219,9 @@ onMounted(async () => {
   background: var(--color-muted, #e8f1f4);
 }
 .body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   padding: 12px 14px 14px;
   text-align: left;
 }
@@ -217,6 +237,7 @@ onMounted(async () => {
   overflow: hidden;
 }
 .meta {
+  margin-top: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -231,5 +252,31 @@ onMounted(async () => {
 .more {
   text-align: center;
   margin-top: 8px;
+}
+.cover-text {
+  width: 100%;
+  height: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: linear-gradient(135deg, #fde7c8 0%, #fbd9ae 55%, #f8c98f 100%);
+  color: #b45309;
+  font-size: 12px;
+}
+.cover-quote {
+  font-size: 46px;
+  line-height: 1;
+  font-family: Georgia, serif;
+  opacity: 0.55;
+}
+.cover-hint {
+  letter-spacing: 1px;
+  opacity: 0.85;
+}
+.cover-icon {
+  font-size: 24px;
+  opacity: 0.7;
 }
 </style>
