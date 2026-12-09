@@ -108,28 +108,60 @@ node apps/backend/scripts/seed-demo.mjs http://localhost:8080
 | 能力 | 默认实现 | 配置后切换为 |
 | --- | --- | --- |
 | 图片存储 | 本地磁盘（`uploads` 卷） | 配 `AWS_S3_BUCKET_NAME` → S3 兼容对象存储（OSS / COS / MinIO） |
-| 内容审核 | 内置关键词黑名单 | 配 `CONTENT_MODERATION_URL` → 外部内容安全服务（文本 + 图片） |
+| 内容审核 | 内置关键词黑名单 | 配 `TENCENT_SECRET_ID/KEY` → 腾讯云 TMS + IMS；或配 `CONTENT_MODERATION_URL` → 通用 HTTP 服务 |
 
-内容安全服务的协议很简单：
+审核实现的优先级：
 
-```http
-POST {CONTENT_MODERATION_URL}
-Authorization: Bearer {CONTENT_MODERATION_KEY}   # 可选
-
-{ "text": "待审核文本" }        // 或 { "imageUrl": "https://..." }
-
-→ 200 { "pass": true }
-→ 200 { "pass": false, "reason": "疑似广告" }
+```
+TENCENT_SECRET_ID + TENCENT_SECRET_KEY  → 腾讯云 TMS（文本）+ IMS（图片）
+CONTENT_MODERATION_URL                  → 通用 HTTP 审核服务
+都没有                                  → 内置关键词黑名单
 ```
 
-> 这是本项目约定的简单协议，**不是腾讯云/阿里云内容安全 SDK 的直连**。
-> 云厂商接口需要 TC3 签名、不同的请求体与返回结构，要接的话需要一层适配服务：
-> 把 `{ text | imageUrl }` 转成厂商请求，再把结果归一化成 `{ pass, reason }`。
+### 腾讯云内容安全（TMS + IMS）
+
+```dotenv
+TENCENT_SECRET_ID=
+TENCENT_SECRET_KEY=
+TENCENT_REGION=ap-guangzhou
+# 可选：审核策略编号，不填用默认策略
+TENCENT_TMS_BIZ_TYPE=
+TENCENT_IMS_BIZ_TYPE=
+```
+
+- **文本**：UTF-8 转 base64 调 `TextModeration`；`Suggestion` 为 `Block` 或 `Review` 都拒绝。
+- **图片**：
+  - `http(s)://...`（对象存储/CDN）→ 传 `FileUrl`
+  - `/uploads/xxx.png`（本地存储）→ 读文件转 base64 传 `FileContent`
+  - 因此**图片审核不需要先把图片搬到对象存储**；腾讯云限制 base64 <10MB，
+    当前上传上限 5MB 足够。以后把上限提到 7.5MB 以上才需要改用 URL。
+- 最多 9 张图并发审核，失败行为仍由 `CONTENT_MODERATION_FAIL_OPEN` 控制。
+- 免费额度：新用户文本/图片各约 3000 条/张（15 天）；之后文本约 25 元/万条、
+  图片约 25 元/万张，个人项目基本用不到付费额度。
+
+先用真实密钥冒烟测试（不经过页面）：
+
+```bash
+# 本地（先 build 出 dist）
+pnpm --filter backend build
+cd apps/backend
+node --env-file=.env scripts/test-moderation.cjs "这是一条正常内容"
+
+# Docker（环境变量已经在容器里）
+docker compose -f docker-compose.prod.yml exec backend \
+  node scripts/test-moderation.cjs "这是一条正常内容" https://cdn.example.com/a.png
+```
+
+输出「文本审核：通过 / 拒绝 - 原因」，就说明密钥和策略都通了。
+
+> `CONTENT_MODERATION_URL` 是通用协议，适合自建服务或云厂商适配层：
+> `POST { text | imageUrl }` → `{ pass, reason }`。腾讯云已经内置 provider，
+> 不需要再写适配服务。
 
 配置位置：
 
 - **本地开发**：`apps/backend/.env`（`ConfigModule` 会自动读取）
-- **Docker 部署**：`deploy/.env.prod`（`docker-compose.prod.yml` 已把三个变量透传给 backend）
+- **Docker 部署**：`deploy/.env.prod`（`docker-compose.prod.yml` 已透传这些变量）
 
 ```dotenv
 CONTENT_MODERATION_URL=https://your-moderation.example.com/check
@@ -161,8 +193,8 @@ docker compose -f docker-compose.prod.yml exec backend node scripts/migrate-pet-
 | 举报 | `POST /api/v1/reports`（举报帖子或评论，不能举报自己的内容）；`GET /api/v1/reports` 与 `PATCH /:id/handle` 仅 `admin` 角色可用 |
 | 协议页面 | `/terms` 用户协议、`/privacy` 隐私政策，注册时必须勾选同意 |
 
-> 生产环境建议把关键词审核换成专业内容安全服务（文本 + 图片），并补上人工复核队列。
-> 这里的实现保证「有审核、有举报、有协议」，不是完整的风控系统。
+> 现在可以直接接腾讯云 TMS/IMS（配置见上文「腾讯云内容安全」）；未配置时
+> 仍有「关键词 + 举报 + 管理后台」三层兜底，保证最低限度的风控。
 
 ### 管理后台
 
@@ -184,7 +216,6 @@ docker exec animavita_backend node scripts/set-role.cjs admin@email.com admin
 
 退出重新登录后生效。演示环境里 `admin@email.com`（密码同其他演示账号）就是管理员账号，
 `owner@email.com` 保持送养人身份。
-> 这里的实现保证「有审核、有举报、有协议」，不是完整的风控系统。
 ## Contributing
 
 Read the [contribution guidelines](https://github.com/animavita/animavita/blob/v2/CONTRIBUTING.md) before contributing.
