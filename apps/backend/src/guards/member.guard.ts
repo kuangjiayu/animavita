@@ -1,9 +1,9 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Inject,
   Injectable,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { JwtPayload } from '../auth/strategies/accessToken.strategy';
 import UserRepository, {
@@ -32,7 +32,9 @@ export class MemberGuard implements CanActivate {
       : null;
 
     if (!user?.role?.isMember) {
-      throw new UnauthorizedException(
+      // 必须是 403 而不是 401：前端把带 token 的 401 当作「会话失效」，
+      // 会刷新令牌并最终登出——管理员只是没权限，不该被踢回登录页。
+      throw new ForbiddenException(
         '管理员账号仅用于审核，不能参与发布与互动',
       );
     }

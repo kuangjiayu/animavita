@@ -16,6 +16,7 @@ import Terms from './pages/Terms.vue'
 import Privacy from './pages/Privacy.vue'
 import Admin from './pages/Admin.vue'
 import { useAuth } from './stores/auth'
+import { isAdminForbiddenPath } from './utils/roles'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -41,7 +42,7 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const auth = useAuth()
   // 登录/注册页与协议页都不要求登录；但已登录时只把「登录/注册」重定向走，
   // 协议页仍然可看（比如从注册页点进去，登录后也需要能打开）
@@ -50,6 +51,20 @@ router.beforeEach((to) => {
     isAuthPage || to.path === '/terms' || to.path === '/privacy'
   if (!auth.token && !isPublic) return '/login'
   if (auth.token && isAuthPage) return '/pets'
+
+  if (auth.token && isAdminForbiddenPath(to.path)) {
+    // 登录时角色缓存会被清空，这里按需补拉一次：
+    // 否则管理员会先看到「我的宠物」再被踢走，按钮仍会闪一下。
+    let role = auth.role
+    if (!role) {
+      try {
+        role = await auth.loadRole()
+      } catch {
+        role = ''
+      }
+    }
+    if (role === 'admin') return '/admin'
+  }
 })
 
 // 单页应用切换路由时浏览器不会移动焦点，读屏用户会"留在原地"。

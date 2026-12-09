@@ -114,8 +114,8 @@ onMounted(async () => {
       </el-button>
     </div>
 
-    <!-- 三个标签：信息流 / 我点赞过 / 我收藏过 -->
-    <el-radio-group v-model="tab" class="tabs">
+    <!-- 三个标签：信息流 / 我点赞过 / 我收藏过（管理员不参与互动，只保留信息流） -->
+    <el-radio-group v-if="auth.role !== 'admin'" v-model="tab" class="tabs">
       <el-radio-button value="all">全部</el-radio-button>
       <el-radio-button value="liked">我的点赞</el-radio-button>
       <el-radio-button value="favorited">我的收藏</el-radio-button>

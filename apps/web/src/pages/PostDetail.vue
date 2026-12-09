@@ -280,7 +280,7 @@ onMounted(async () => {
             <span class="name">{{ post.authorName || '匿名' }}</span>
             <span class="time">{{ formatTime(post.createdAt) }}</span>
           </div>
-          <el-button v-if="isMine" text type="danger" size="small" @click="remove">删除</el-button>
+          <el-button v-if="isMine && auth.role !== 'admin'" text type="danger" size="small" @click="remove">删除</el-button>
           <el-button
             v-else-if="auth.role !== 'admin'"
             text
@@ -312,7 +312,7 @@ onMounted(async () => {
                     <span class="c-time">{{ formatTime(root.createdAt) }}</span>
                     <button v-if="auth.role !== 'admin'" type="button" class="c-reply" @click="startReply(root)">回复</button>
                     <button
-                      v-if="root.authorId !== auth.userId"
+                      v-if="root.authorId !== auth.userId && auth.role !== 'admin'"
                       type="button"
                       class="c-reply"
                       @click="openReport('comment', root.id)"
@@ -320,7 +320,7 @@ onMounted(async () => {
                       举报
                     </button>
                     <el-button
-                      v-if="root.authorId === auth.userId || isMine"
+                      v-if="(root.authorId === auth.userId || isMine) && auth.role !== 'admin'"
                       text
                       type="danger"
                       size="small"
@@ -346,7 +346,7 @@ onMounted(async () => {
                       <span class="c-time">{{ formatTime(reply.createdAt) }}</span>
                       <button v-if="auth.role !== 'admin'" type="button" class="c-reply" @click="startReply(reply)">回复</button>
                       <button
-                        v-if="reply.authorId !== auth.userId"
+                        v-if="reply.authorId !== auth.userId && auth.role !== 'admin'"
                         type="button"
                         class="c-reply"
                         @click="openReport('comment', reply.id)"
@@ -354,7 +354,7 @@ onMounted(async () => {
                         举报
                       </button>
                       <el-button
-                        v-if="reply.authorId === auth.userId || isMine"
+                        v-if="(reply.authorId === auth.userId || isMine) && auth.role !== 'admin'"
                         text
                         type="danger"
                         size="small"
@@ -372,8 +372,8 @@ onMounted(async () => {
           </ul>
         </div>
 
-        <!-- 底部栏：左侧头像 + 说点什么，右侧互动图标 -->
-        <footer class="bar">
+        <!-- 底部栏：左侧头像 + 说点什么，右侧互动图标（管理员只读，不显示） -->
+        <footer v-if="auth.role !== 'admin'" class="bar">
           <button
             v-if="!editorOpen && auth.role !== 'admin'"
             type="button"
@@ -384,7 +384,7 @@ onMounted(async () => {
             <span class="trigger-text">说点什么…</span>
           </button>
 
-          <div v-else class="editor">
+          <div v-else-if="auth.role !== 'admin'" class="editor">
             <div v-if="replyTo" class="replying">
               回复 @{{ replyTo.authorName || '匿名' }}
               <button type="button" class="replying-cancel" @click="closeEditor">×</button>

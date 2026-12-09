@@ -66,12 +66,19 @@ watch(
 
 <template>
   <header class="app-header">
-    <div class="brand" @click="router.push('/pets')">
+    <div class="brand" @click="router.push(auth.role === 'admin' ? '/admin' : '/pets')">
       <span class="paw">🐾</span>
       <span class="name">Animavita</span>
     </div>
     <div class="right">
-      <el-button text size="small" @click="router.push('/pets')">宠物</el-button>
+      <!-- 管理员没有「我的宠物」页，宠物入口直接进审核列表 -->
+      <el-button
+        text
+        size="small"
+        @click="router.push(auth.role === 'admin' ? '/admin' : '/pets')"
+      >
+        宠物
+      </el-button>
       <el-button text size="small" @click="router.push('/community')">社区</el-button>
       <el-button
         v-if="auth.role !== 'admin'"

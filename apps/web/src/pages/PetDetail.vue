@@ -255,6 +255,7 @@ onMounted(async () => {
             >
               {{ favorited ? '❤ 已收藏' : '♡ 收藏' }}
             </el-button>
+            <span v-else-if="auth.role === 'admin'" class="own-tip">管理员视图：仅可查看</span>
             <span v-else-if="isOwner" class="own-tip">这是你发布的宠物</span>
             <span v-else class="own-tip">
               {{ pet.status === 'adopted' ? '这只宠物已被领养' : '这只宠物已下架' }}

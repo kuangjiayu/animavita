@@ -44,6 +44,7 @@ export class PetsController {
   ) {}
 
   @Post()
+  @UseGuards(MemberGuard)
   @UseGuards(AccessTokenGuard)
   async create(
     @Body() petData: CreateAdoptionRequest,
@@ -53,6 +54,7 @@ export class PetsController {
   }
 
   @Patch()
+  @UseGuards(MemberGuard)
   @UseGuards(AccessTokenGuard)
   async update(
     @Body() petData: UpdateAdoptionRequest,
@@ -61,6 +63,7 @@ export class PetsController {
     await this.updatePostedPet.execute({ id: petData.id, ...petData }, userId);
   }
 
+  @UseGuards(MemberGuard)
   @UseGuards(AccessTokenGuard)
   @Delete(':id')
   async delete(

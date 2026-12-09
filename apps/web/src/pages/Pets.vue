@@ -69,7 +69,12 @@ onMounted(load)
       </div>
       <div class="head-actions">
         <el-button v-if="isAdopter" @click="router.push('/pets/favorites')">♡ 我的收藏</el-button>
-        <el-button v-if="!isAdopter" type="primary" @click="router.push('/pets/new')">
+        <!-- 只有送养人能发布；管理员走路由守卫，不会到这里 -->
+        <el-button
+          v-if="auth.role === 'owner'"
+          type="primary"
+          @click="router.push('/pets/new')"
+        >
           发布宠物
         </el-button>
         <el-button text :loading="loading" class="refresh" @click="load">↻ 刷新</el-button>
