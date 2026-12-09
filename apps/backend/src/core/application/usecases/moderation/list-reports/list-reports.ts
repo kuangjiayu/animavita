@@ -43,11 +43,7 @@ export default class ListReports {
   ) {}
 
   async execute(userId: string): Promise<ReportDto[]> {
-    const user = await this.userRepository.getById(userId);
-
-    if (!user?.role?.isAdmin) {
-      throw new UnauthorizedError('Only administrators can review reports');
-    }
+    await this.assertAdmin(userId);
 
     const reports = await this.reportRepository.listAll();
 
@@ -79,6 +75,20 @@ export default class ListReports {
     }
 
     return items;
+  }
+
+  /** 顶栏「管理」角标只关心数量，不拉整张列表 */
+  async pendingCount(userId: string): Promise<number> {
+    await this.assertAdmin(userId);
+    return this.reportRepository.countPending();
+  }
+
+  private async assertAdmin(userId: string) {
+    const user = await this.userRepository.getById(userId);
+
+    if (!user?.role?.isAdmin) {
+      throw new UnauthorizedError('Only administrators can review reports');
+    }
   }
 
   private async previewOf(

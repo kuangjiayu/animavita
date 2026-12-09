@@ -8,6 +8,32 @@ html {
   overflow-y: scroll;
 }
 
+/* 自定义滚动条：轨道透明，滑块用主题橙，短页面不会留下一条白带 */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background-color: rgba(249, 115, 22, 0.55);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(249, 115, 22, 0.78);
+}
+
+/* Firefox 不支持 ::-webkit-scrollbar，用标准属性达到同样效果 */
+@supports (-moz-appearance: none) {
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(249, 115, 22, 0.6) transparent;
+  }
+}
+
 /*
  * Element Plus 打开弹窗时会给 body 加 overflow:hidden，并把 body 宽度
  * 减去一个滚动条宽度来"补偿"。我们已经在 html 上预留了滚动条空间，

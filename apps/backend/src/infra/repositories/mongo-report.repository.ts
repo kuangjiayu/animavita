@@ -66,4 +66,8 @@ export default class MongoReportRepository implements ReportRepository {
 
     return documents.map((document) => this.toEntity(document));
   }
+
+  async countPending(): Promise<number> {
+    return this.reportModel.countDocuments({ status: 'pending' });
+  }
 }

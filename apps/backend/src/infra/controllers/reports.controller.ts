@@ -37,10 +37,16 @@ export class ReportsController {
     return this.createReport.execute(body, sub);
   }
 
-  /** 管理端：查看待处理举报（需要 admin 角色） */
+  /** 管理端：查看全部举报（待处理在前，处理过的保留；需要 admin 角色） */
   @Get()
   async list(@User() { sub }: JwtPayload) {
     return this.listReports.execute(sub);
+  }
+
+  /** 顶栏「管理」小红点：只返回待处理数量 */
+  @Get('pending-count')
+  async pendingCount(@User() { sub }: JwtPayload) {
+    return { count: await this.listReports.pendingCount(sub) };
   }
 
   /** action: remove = 删除被举报内容，dismiss = 判定不违规 */

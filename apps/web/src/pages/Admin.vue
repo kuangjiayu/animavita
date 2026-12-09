@@ -89,6 +89,15 @@ function reportResultType(report: Report): 'warning' | 'danger' | 'info' {
 
 async function loadReports() {
   reports.value = await request<Report[]>('/reports')
+
+  // 顶栏「管理」小红点跟着待处理数量走：处理完立刻更新，不等轮询
+  window.dispatchEvent(
+    new CustomEvent('reports-updated', {
+      detail: {
+        pending: reports.value.filter((item) => item.status === 'pending').length,
+      },
+    }),
+  )
 }
 
 async function loadPets() {

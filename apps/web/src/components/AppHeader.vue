@@ -13,6 +13,46 @@ const auth = useAuth()
 const notifications = useNotifications()
 
 const chatUnread = ref(0)
+const pendingReports = ref(0)
+
+/** 管理员「管理」入口的小红点：只查待处理举报数量 */
+async function refreshPendingReports() {
+  if (!auth.role) {
+    try {
+      await auth.loadRole()
+    } catch {
+      return
+    }
+  }
+
+  if (auth.role !== 'admin') {
+    pendingReports.value = 0
+    return
+  }
+
+  try {
+    const data = await request<{ count: number }>('/reports/pending-count')
+    pendingReports.value = data.count
+  } catch {
+    // 未登录或网络失败时静默
+  }
+}
+
+/** 管理页处理完举报后会广播数量，避免等下一次轮询 */
+function onReportsUpdated(event: Event) {
+  const detail = (event as CustomEvent<{ pending?: number }>).detail
+
+  if (typeof detail?.pending === 'number') {
+    pendingReports.value = detail.pending
+    return
+  }
+
+  refreshPendingReports()
+}
+
+function onVisibilityChange() {
+  if (document.visibilityState === 'visible') refreshPendingReports()
+}
 
 async function signOut() {
   try {
@@ -45,14 +85,20 @@ let timer: number | undefined
 onMounted(() => {
   notifications.refreshUnread()
   refreshChatUnread()
+  refreshPendingReports()
+  window.addEventListener('reports-updated', onReportsUpdated)
+  document.addEventListener('visibilitychange', onVisibilityChange)
   timer = window.setInterval(() => {
     notifications.refreshUnread()
     refreshChatUnread()
+    refreshPendingReports()
   }, 60000)
 })
 
 onUnmounted(() => {
   if (timer) window.clearInterval(timer)
+  window.removeEventListener('reports-updated', onReportsUpdated)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 
 watch(
@@ -60,6 +106,7 @@ watch(
   () => {
     notifications.refreshUnread()
     refreshChatUnread()
+    refreshPendingReports()
   },
 )
 </script>
@@ -83,14 +130,16 @@ watch(
         我的申请
       </el-button>
 
-      <el-button
-        v-if="auth.role === 'admin'"
-        text
-        size="small"
-        @click="router.push('/admin')"
-      >
-        管理
-      </el-button>
+      <span v-if="auth.role === 'admin'" class="admin-entry">
+        <el-button text size="small" @click="router.push('/admin')">管理</el-button>
+        <span
+          v-if="pendingReports > 0"
+          class="admin-dot"
+          role="status"
+          :title="`${pendingReports} 条待处理举报`"
+          :aria-label="`${pendingReports} 条待处理举报`"
+        />
+      </span>
       <el-button
         v-if="auth.role === 'adopter'"
         text
@@ -165,6 +214,27 @@ watch(
   display: flex;
   align-items: center;
   gap: 12px;
+}
+.admin-entry {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+/* 包了一层 span 后，Element Plus 的相邻按钮间距不再生效，交给 .right 的 gap */
+.admin-entry .el-button {
+  margin-left: 0;
+}
+.admin-dot {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ef4444;
+  /* 白色描边让红点从按钮文字上"浮"起来 */
+  box-shadow: 0 0 0 2px #fff;
+  pointer-events: none;
 }
 .user {
   font-size: 14px;
