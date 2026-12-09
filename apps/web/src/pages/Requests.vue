@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
-import { ElMessage } from "element-plus";
+import { ElMessage, ElMessageBox } from "element-plus";
 import { useAuth } from "../stores/auth";
 import { request } from "../api";
 import AppHeader from "../components/AppHeader.vue";
@@ -46,7 +46,25 @@ function isMine(req: AdoptionRequest) {
   return req.adopter.id === auth.userId;
 }
 
+/**
+ * 取消是不可逆的：按领域规则，一人一宠只能申请一次，而且申请过的宠物
+ * 不会再出现在「附近的宠物」里，所以必须在提交前明确告知后果。
+ */
 async function cancel(req: AdoptionRequest) {
+  try {
+    await ElMessageBox.confirm(
+      "取消后这条申请无法恢复：你不能再申请这只宠物，它也不会再出现在你的附近列表里。",
+      "确认取消申请？",
+      {
+        confirmButtonText: "仍要取消",
+        cancelButtonText: "再想想",
+        type: "warning",
+      },
+    );
+  } catch {
+    return; // 用户点了「再想想」
+  }
+
   await transition(req, "cancelled", "cancel", "已取消申请");
 }
 
