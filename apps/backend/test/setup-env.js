@@ -5,4 +5,4 @@ process.env.JWT_ACCESS_TOKEN_EXPIRATION = '15m';
 
 // mongodb-memory-server takes longer than the 5s default to boot,
 // so raise the timeout once here instead of in every spec file.
-jest.setTimeout(60000);
+jest.setTimeout(120000);
