@@ -94,16 +94,16 @@ export class PetsController {
     return this.getPetFavorite.execute(id, userId);
   }
 
-  @UseGuards(AccessTokenGuard)
   @Put(':id/favorite')
   @UseGuards(MemberGuard)
+  @UseGuards(AccessTokenGuard)
   async favorite(@Param('id') id: string, @User() { sub: userId }: JwtPayload) {
     return this.setPetFavorite.execute({ petId: id, favorited: true }, userId);
   }
 
-  @UseGuards(AccessTokenGuard)
   @Delete(':id/favorite')
   @UseGuards(MemberGuard)
+  @UseGuards(AccessTokenGuard)
   async unfavorite(
     @Param('id') id: string,
     @User() { sub: userId }: JwtPayload,
