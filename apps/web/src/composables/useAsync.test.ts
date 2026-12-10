@@ -39,4 +39,49 @@ describe('useAsync', () => {
     await run()
     expect(error.value).toBe('')
   })
+
+  it('并发 run 只保留最后一次的结果（旧响应晚回来也不覆盖）', async () => {
+    let releaseFirst!: (value: number) => void
+    const first = new Promise<number>((resolve) => {
+      releaseFirst = resolve
+    })
+    let call = 0
+
+    const { data, run } = useAsync(async () => {
+      call += 1
+      return call === 1 ? first : 2
+    })
+
+    const firstRun = run()
+    const secondRun = run()
+    await secondRun
+
+    releaseFirst(1)
+    await firstRun
+
+    expect(data.value).toBe(2)
+  })
+
+  it('旧请求失败时不覆盖新数据和新错误态', async () => {
+    let rejectFirst!: (error: Error) => void
+    const first = new Promise<number>((_, reject) => {
+      rejectFirst = reject
+    })
+    let call = 0
+
+    const { data, error, run } = useAsync(async () => {
+      call += 1
+      return call === 1 ? first : 2
+    })
+
+    const firstRun = run()
+    const secondRun = run()
+    await secondRun
+
+    rejectFirst(new Error('stale failure'))
+    await firstRun
+
+    expect(data.value).toBe(2)
+    expect(error.value).toBe('')
+  })
 })
