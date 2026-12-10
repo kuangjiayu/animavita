@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useAuth } from "../stores/auth";
@@ -149,6 +149,12 @@ const detail = ref<RequestDetail | null>(null);
 const detailLoading = ref(false);
 const openingChat = ref(false);
 
+/** 当前抽屉是不是「我收到的申请」：只有宠物主人才有同意/拒绝权 */
+const detailIsOwner = ref(false);
+const detailIsMine = computed(
+  () => detail.value?.adopter.id === auth.userId,
+);
+
 const housingLabels: Record<string, string> = {
   own: "自有住房",
   rent: "租房",
@@ -159,6 +165,7 @@ async function openDetail(req: AdoptionRequest) {
   detailOpen.value = true;
   detailLoading.value = true;
   detail.value = null;
+  detailIsOwner.value = req.pet.owner.id === auth.userId;
 
   try {
     detail.value = await request<RequestDetail>(`/adoption-requests/${req.id}`);
@@ -194,7 +201,7 @@ async function chatWithAdopter() {
 
 /** 抽屉里同意/拒绝后同步列表与抽屉状态 */
 async function decide(action: "accept" | "deny") {
-  if (!detail.value) return;
+  if (!detail.value || !detailIsOwner.value) return;
 
   const target = list.value.find((item) => item.id === detail.value?.id);
   if (!target) return;
@@ -209,6 +216,19 @@ async function decide(action: "accept" | "deny") {
   detail.value = { ...detail.value, status: target.status };
 
   if (action === "accept") detailOpen.value = false;
+}
+
+/** 申请人从抽屉里取消自己的申请（和列表里的取消是同一个确认流程） */
+async function cancelDetail() {
+  if (!detail.value || !detailIsMine.value) return;
+
+  const target = list.value.find((item) => item.id === detail.value?.id);
+  if (!target) return;
+
+  await cancel(target);
+  detail.value = { ...detail.value, status: target.status };
+
+  if (target.status === "cancelled") detailOpen.value = false;
 }
 
 onMounted(load);
@@ -350,7 +370,14 @@ onMounted(load);
         <div class="adopter-row">
           <span class="avatar">{{ (detail.adopter.name || "匿")[0] }}</span>
           <span class="adopter-name">{{ detail.adopter.name || "匿名" }}</span>
-          <el-button text type="primary" size="small" :loading="openingChat" @click="chatWithAdopter">
+          <el-button
+            v-if="detailIsOwner"
+            text
+            type="primary"
+            size="small"
+            :loading="openingChat"
+            @click="chatWithAdopter"
+          >
             立即沟通
           </el-button>
         </div>
@@ -394,8 +421,19 @@ onMounted(load);
         <p v-else class="muted">这位申请人还没有填写问卷</p>
 
         <div v-if="detail.status === 'pending'" class="drawer-actions">
-          <el-button type="warning" @click="decide('deny')">拒绝</el-button>
-          <el-button type="primary" @click="decide('accept')">同意领养</el-button>
+          <!-- 只有宠物主人能同意/拒绝；申请人只能取消自己的申请 -->
+          <template v-if="detailIsOwner">
+            <el-button type="warning" @click="decide('deny')">拒绝</el-button>
+            <el-button type="primary" @click="decide('accept')">同意领养</el-button>
+          </template>
+          <el-button
+            v-else-if="detailIsMine"
+            type="danger"
+            plain
+            @click="cancelDetail"
+          >
+            取消申请
+          </el-button>
         </div>
       </div>
     </el-drawer>
