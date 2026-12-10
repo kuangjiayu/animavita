@@ -1,44 +1,29 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import Login from './pages/Login.vue'
-import Pets from './pages/Pets.vue'
-import PetDetail from './pages/PetDetail.vue'
-import Requests from './pages/Requests.vue'
-import Register from './pages/Register.vue'
-import PetForm from './pages/PetForm.vue'
-import Community from './pages/Community.vue'
-import PostDetail from './pages/PostDetail.vue'
-import PostForm from './pages/PostForm.vue'
-import Notifications from './pages/Notifications.vue'
-import Favorites from './pages/Favorites.vue'
-import Chat from './pages/Chat.vue'
-import FollowUps from './pages/FollowUps.vue'
-import Terms from './pages/Terms.vue'
-import Privacy from './pages/Privacy.vue'
-import Admin from './pages/Admin.vue'
 import { useAuth } from './stores/auth'
 import { isAdminForbiddenPath } from './utils/roles'
 
+// 路由级懒加载：每个页面单独打一个 chunk，首屏不用下载后台、聊天、社区这些代码
 const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', redirect: '/pets' },
-    { path: '/login', name: 'login', component: Login },
-    { path: '/pets', name: 'pets', component: Pets },
-    { path: '/pets/favorites', name: 'favorites', component: Favorites },
-    { path: '/pets/new', name: 'pet-new', component: PetForm },
-    { path: '/pets/:id', name: 'pet-detail', component: PetDetail },
-    { path: '/requests', name: 'requests', component: Requests },
-    { path: '/community', name: 'community', component: Community },
-    { path: '/community/new', name: 'post-new', component: PostForm },
-    { path: '/community/:id', name: 'post-detail', component: PostDetail },
-    { path: '/register', name: 'register', component: Register },
-    { path: '/terms', name: 'terms', component: Terms },
-    { path: '/privacy', name: 'privacy', component: Privacy },
-    { path: '/notifications', name: 'notifications', component: Notifications },
-    { path: '/admin', name: 'admin', component: Admin },
-    { path: '/follow-ups', name: 'follow-ups', component: FollowUps },
-    { path: '/chat', name: 'chat', component: Chat },
-    { path: '/chat/:id', name: 'chat-room', component: Chat },
+    { path: '/login', name: 'login', component: () => import('./pages/Login.vue') },
+    { path: '/pets', name: 'pets', component: () => import('./pages/Pets.vue') },
+    { path: '/pets/favorites', name: 'favorites', component: () => import('./pages/Favorites.vue') },
+    { path: '/pets/new', name: 'pet-new', component: () => import('./pages/PetForm.vue') },
+    { path: '/pets/:id', name: 'pet-detail', component: () => import('./pages/PetDetail.vue') },
+    { path: '/requests', name: 'requests', component: () => import('./pages/Requests.vue') },
+    { path: '/community', name: 'community', component: () => import('./pages/Community.vue') },
+    { path: '/community/new', name: 'post-new', component: () => import('./pages/PostForm.vue') },
+    { path: '/community/:id', name: 'post-detail', component: () => import('./pages/PostDetail.vue') },
+    { path: '/register', name: 'register', component: () => import('./pages/Register.vue') },
+    { path: '/terms', name: 'terms', component: () => import('./pages/Terms.vue') },
+    { path: '/privacy', name: 'privacy', component: () => import('./pages/Privacy.vue') },
+    { path: '/notifications', name: 'notifications', component: () => import('./pages/Notifications.vue') },
+    { path: '/admin', name: 'admin', component: () => import('./pages/Admin.vue') },
+    { path: '/follow-ups', name: 'follow-ups', component: () => import('./pages/FollowUps.vue') },
+    { path: '/chat', name: 'chat', component: () => import('./pages/Chat.vue') },
+    { path: '/chat/:id', name: 'chat-room', component: () => import('./pages/Chat.vue') },
   ],
 })
 
