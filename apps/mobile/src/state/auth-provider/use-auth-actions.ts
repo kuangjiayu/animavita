@@ -5,12 +5,12 @@ import { useEffect, useMemo, useReducer } from 'react';
 import AuthReducer from './auth-provider.reducer';
 import { AuthContextActions, UseAuthActions, UserPayload } from './auth-provider.types';
 
+import { QUERY_KEYS } from '@/services/query-keys';
 import {
   getUserCredentials,
   removeUserCredentials,
   saveUserCredentials,
 } from '@/services/secure-store';
-import { QUERY_KEYS } from '@/services/query-keys';
 import { persistUserToken, logoutRequest } from '@/services/sign-in';
 import { getCurrentUserInfo } from '@/services/user';
 

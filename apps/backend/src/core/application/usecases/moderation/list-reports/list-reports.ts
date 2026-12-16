@@ -49,8 +49,7 @@ export default class ListReports {
 
     // 待处理排前面；同一组内保持仓储的 createdAt 倒序（sort 是稳定的）
     reports.sort(
-      (a, b) =>
-        Number(a.status === 'handled') - Number(b.status === 'handled'),
+      (a, b) => Number(a.status === 'handled') - Number(b.status === 'handled'),
     );
 
     const items: ReportDto[] = [];

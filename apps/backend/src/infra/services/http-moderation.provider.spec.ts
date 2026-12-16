@@ -69,7 +69,9 @@ describe('HttpModerationProvider', () => {
   it('逐张审核图片', async () => {
     const provider = new HttpModerationProvider();
 
-    await expect(provider.checkImages(['https://x/good.png'])).resolves.toBeUndefined();
+    await expect(
+      provider.checkImages(['https://x/good.png']),
+    ).resolves.toBeUndefined();
     await expect(provider.checkImages(['https://x/bad.png'])).rejects.toThrow(
       '内容未通过审核',
     );
@@ -96,6 +98,8 @@ describe('HttpModerationProvider', () => {
     delete process.env.CONTENT_MODERATION_URL;
     const provider = new HttpModerationProvider();
 
-    await expect(provider.checkText('加微信也一样放行')).resolves.toBeUndefined();
+    await expect(
+      provider.checkText('加微信也一样放行'),
+    ).resolves.toBeUndefined();
   });
 });

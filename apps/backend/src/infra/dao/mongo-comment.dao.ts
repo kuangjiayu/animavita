@@ -34,12 +34,16 @@ export default class MongoCommentDao implements CommentDao {
         content: document.content,
         parentId: document.parentId ? document.parentId.toString() : null,
         replyToId: document.replyToId ? document.replyToId.toString() : null,
-        createdAt: new Date(document.createdAt as unknown as string).toISOString(),
+        createdAt: new Date(
+          document.createdAt as unknown as string,
+        ).toISOString(),
       };
     });
 
     // 父评论与被回复评论都在同一帖子里，直接在内存里查作者名，避免再打库
-    const authorByCommentId = new Map(rows.map((row) => [row.id, row.authorName]));
+    const authorByCommentId = new Map(
+      rows.map((row) => [row.id, row.authorName]),
+    );
 
     return rows.map((row) => ({
       ...row,

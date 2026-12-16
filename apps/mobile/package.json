@@ -9,7 +9,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "web:build": "expo export --platform web",
-    "test": "TZ=UTC jest --coverage",
+    "test": "cross-env TZ=UTC jest --coverage",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "check-types": "tsc --project tsconfig.json",
@@ -79,6 +79,7 @@
     "@types/styled-components-react-native": "^5.2.0",
     "@typescript-eslint/eslint-plugin": "^6.7.5",
     "@typescript-eslint/parser": "^6.7.5",
+    "cross-env": "10.1.0",
     "eslint": "^8.0.1",
     "eslint-config-prettier": "^8.3.0",
     "eslint-config-universe": "^11.1.1",
@@ -121,6 +122,12 @@
           "singleReturnOnly": false,
           "classPropertiesAllowed": false
         }
+      ]
+    },
+    "settings": {
+      "import/ignore": [
+        "/node_modules/@?react-native",
+        "[\\\\/]node_modules[\\\\/]@?react-native"
       ]
     }
   }

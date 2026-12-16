@@ -56,6 +56,9 @@ export class ReportsController {
     @Body() body: { action?: 'remove' | 'dismiss' },
     @User() { sub }: JwtPayload,
   ) {
-    return this.handleReport.execute({ reportId: id, action: body?.action ?? 'dismiss' }, sub);
+    return this.handleReport.execute(
+      { reportId: id, action: body?.action ?? 'dismiss' },
+      sub,
+    );
   }
 }

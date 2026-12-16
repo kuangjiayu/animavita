@@ -32,7 +32,7 @@ describe('TencentModerationProvider', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -43,7 +43,9 @@ describe('TencentModerationProvider', () => {
     it('passes normal text and encodes it as base64', async () => {
       textClient.TextModeration.mockResolvedValue({ Suggestion: 'Pass' });
 
-      await expect(createProvider().checkText('今天天气不错')).resolves.toBeUndefined();
+      await expect(
+        createProvider().checkText('今天天气不错'),
+      ).resolves.toBeUndefined();
 
       expect(textClient.TextModeration).toHaveBeenCalledWith({
         Content: Buffer.from('今天天气不错', 'utf8').toString('base64'),
@@ -123,7 +125,8 @@ describe('TencentModerationProvider', () => {
     });
   });
 
-  describe('checkImages', () => {    it('sends a public image as FileUrl', async () => {
+  describe('checkImages', () => {
+    it('sends a public image as FileUrl', async () => {
       imageClient.ImageModeration.mockResolvedValue({ Suggestion: 'Pass' });
 
       await createProvider().checkImages(['https://cdn.example.com/a.png']);

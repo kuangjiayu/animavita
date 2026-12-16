@@ -40,7 +40,9 @@ export default class HttpModerationProvider
   private async check(payload: Record<string, string>): Promise<void> {
     if (!this.url) {
       if (this.failOpen) {
-        console.warn('[moderation] CONTENT_MODERATION_URL 未配置，跳过外部审核');
+        console.warn(
+          '[moderation] CONTENT_MODERATION_URL 未配置，跳过外部审核',
+        );
         return;
       }
 
@@ -61,7 +63,9 @@ export default class HttpModerationProvider
         throw new Error(`审核服务返回 ${response.status}`);
       }
 
-      const verdict = (await response.json().catch(() => null)) as Verdict | null;
+      const verdict = (await response
+        .json()
+        .catch(() => null)) as Verdict | null;
 
       if (verdict && verdict.pass === false) {
         throw new EntityError(
@@ -73,7 +77,10 @@ export default class HttpModerationProvider
       if (error instanceof EntityError) throw error;
 
       if (this.failOpen) {
-        console.warn('[moderation] 审核服务不可用，已放行:', (error as Error).message);
+        console.warn(
+          '[moderation] 审核服务不可用，已放行:',
+          (error as Error).message,
+        );
         return;
       }
 

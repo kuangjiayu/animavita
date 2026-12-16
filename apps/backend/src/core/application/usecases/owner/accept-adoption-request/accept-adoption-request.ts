@@ -73,7 +73,9 @@ export default class AcceptAdoptionRequest {
     await this.adoptionRequestRepository.store(request);
 
     // ⑧ 级联：其余 pending 申请自动拒绝，宠物标记为已领养（CONTEXT.md: Cascade Denial）
-    const others = await this.adoptionRequestRepository.getPendingByPetId(pet.id);
+    const others = await this.adoptionRequestRepository.getPendingByPetId(
+      pet.id,
+    );
 
     for (const other of others) {
       other.deny('pet_adopted');

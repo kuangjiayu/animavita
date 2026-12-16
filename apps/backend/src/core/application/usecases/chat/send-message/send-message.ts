@@ -20,8 +20,9 @@ export default class SendMessage {
     { conversationId, content }: { conversationId: string; content: string },
     userId: string,
   ) {
-    const conversation =
-      await this.conversationRepository.getById(conversationId);
+    const conversation = await this.conversationRepository.getById(
+      conversationId,
+    );
 
     if (!conversation) {
       throw new NotFoundError('Conversation not found');
@@ -34,7 +35,11 @@ export default class SendMessage {
       );
     }
 
-    const message = Message.create({ conversationId, senderId: userId, content });
+    const message = Message.create({
+      conversationId,
+      senderId: userId,
+      content,
+    });
     const { id } = await this.messageRepository.store(message);
 
     // 更新会话排序时间，会话列表按它倒序

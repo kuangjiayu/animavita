@@ -15,6 +15,5 @@ export class MongoPetFavorite {
 export type PetFavoriteDocument = HydratedDocument<MongoPetFavorite> &
   SchemaTimestampsConfig;
 
-export const PetFavoriteSchema =
-  SchemaFactory.createForClass(MongoPetFavorite);
+export const PetFavoriteSchema = SchemaFactory.createForClass(MongoPetFavorite);
 PetFavoriteSchema.index({ userId: 1, petId: 1 }, { unique: true });

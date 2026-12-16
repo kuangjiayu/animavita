@@ -31,11 +31,14 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   // 本地图片静态托管：只读目录，不加 index，避免被当成网页目录浏览
-  app.useStaticAssets(process.env.UPLOAD_DIR ?? join(process.cwd(), 'uploads'), {
-    prefix: '/uploads/',
-    index: false,
-    maxAge: '7d',
-  });
+  app.useStaticAssets(
+    process.env.UPLOAD_DIR ?? join(process.cwd(), 'uploads'),
+    {
+      prefix: '/uploads/',
+      index: false,
+      maxAge: '7d',
+    },
+  );
 
   await app.listen(process.env.PORT ?? 3000, '0.0.0.0');
 }

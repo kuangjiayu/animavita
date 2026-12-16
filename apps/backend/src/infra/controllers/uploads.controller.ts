@@ -18,9 +18,7 @@ const MAX_BYTES = 5 * 1024 * 1024;
 
 @Controller('api/v1/uploads')
 export class UploadsController {
-  constructor(
-    @Inject(IMAGE_STORAGE) private readonly storage: ImageStorage,
-  ) {}
+  constructor(@Inject(IMAGE_STORAGE) private readonly storage: ImageStorage) {}
 
   /**
    * 图片上传（本地存储版）。

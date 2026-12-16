@@ -513,6 +513,9 @@ importers:
       '@typescript-eslint/parser':
         specifier: ^6.7.5
         version: 6.7.5(eslint@8.26.0(supports-color@5.5.0))(supports-color@5.5.0)(typescript@6.0.3)
+      cross-env:
+        specifier: 10.1.0
+        version: 10.1.0
       eslint:
         specifier: ^8.0.1
         version: 8.26.0(supports-color@5.5.0)

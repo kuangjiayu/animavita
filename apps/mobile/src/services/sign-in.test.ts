@@ -1,7 +1,7 @@
 import { handleTokenRefreshError, persistUserToken } from './sign-in';
 
-import * as SecureStoreHelpers from '@/services/secure-store';
 import client from '@/services/http-client';
+import * as SecureStoreHelpers from '@/services/secure-store';
 
 jest.mock('@/services/http-client', () => {
   const mockClient = jest.fn();

@@ -37,7 +37,9 @@ export default class DeleteComment {
     const isAdmin = Boolean(user?.role?.isAdmin);
 
     if (!isCommentAuthor && !isPostAuthor && !isAdmin) {
-      throw new UnauthorizedError("You're not authorized to delete this comment");
+      throw new UnauthorizedError(
+        "You're not authorized to delete this comment",
+      );
     }
 
     await this.commentRepository.remove(comment.id);

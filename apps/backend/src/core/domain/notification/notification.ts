@@ -52,7 +52,9 @@ export default class Notification {
   private static validateType(type: string): NotificationType {
     if (!validTypes.includes(type as NotificationType)) {
       throw new EntityError(
-        `Invalid notification type: ${type}. Must be one of: ${validTypes.join(', ')}`,
+        `Invalid notification type: ${type}. Must be one of: ${validTypes.join(
+          ', ',
+        )}`,
       );
     }
 

@@ -22,8 +22,9 @@ export default class ListMessages {
     userId: string,
     options: { cursor?: string; limit?: number } = {},
   ): Promise<MessageFeed> {
-    const conversation =
-      await this.conversationRepository.getById(conversationId);
+    const conversation = await this.conversationRepository.getById(
+      conversationId,
+    );
 
     if (!conversation) {
       throw new NotFoundError('Conversation not found');

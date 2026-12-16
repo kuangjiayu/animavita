@@ -10,7 +10,9 @@ export default class PetStatus {
   static create(value: string): PetStatus {
     if (!validStatuses.includes(value as PetStatusType)) {
       throw new InvalidParamError(
-        `Invalid pet status: ${value}. Must be one of: ${validStatuses.join(', ')}`,
+        `Invalid pet status: ${value}. Must be one of: ${validStatuses.join(
+          ', ',
+        )}`,
       );
     }
 

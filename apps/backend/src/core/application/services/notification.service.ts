@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import Notification, { NotificationType } from '../../domain/notification/notification';
+import Notification, {
+  NotificationType,
+} from '../../domain/notification/notification';
 import NotificationRepository, {
   NOTIFICATION_REPOSITORY,
 } from '../repositories/notification.repository';
@@ -24,7 +26,12 @@ export default class NotificationService {
 
   async notify(
     type: NotificationType,
-    { recipientId, actorId, postId, commentId }: BaseEvent & { commentId?: string },
+    {
+      recipientId,
+      actorId,
+      postId,
+      commentId,
+    }: BaseEvent & { commentId?: string },
   ) {
     if (recipientId === actorId) return;
 

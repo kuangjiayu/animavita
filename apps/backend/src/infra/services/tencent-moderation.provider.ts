@@ -134,7 +134,7 @@ export default class TencentModerationProvider
           : {}),
       });
 
-      this.assertPass(response, 'text');
+      this.assertPass(response);
     });
   }
 
@@ -166,7 +166,7 @@ export default class TencentModerationProvider
           : {}),
       });
 
-      this.assertPass(response, 'image');
+      this.assertPass(response);
     });
   }
 
@@ -198,14 +198,8 @@ export default class TencentModerationProvider
     return buffer.toString('base64');
   }
 
-  private assertPass(
-    response: { Suggestion?: string; Label?: string },
-    kind: 'text' | 'image',
-  ) {
-    if (
-      response.Suggestion !== 'Block' &&
-      response.Suggestion !== 'Review'
-    ) {
+  private assertPass(response: { Suggestion?: string; Label?: string }) {
+    if (response.Suggestion !== 'Block' && response.Suggestion !== 'Review') {
       return;
     }
 
