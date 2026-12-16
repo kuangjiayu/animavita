@@ -1,0 +1,38 @@
+name: Run web checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches:
+      - feat/animavita-web
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup monorepo
+        uses: ./.github/actions/setup-monorepo
+
+      - name: Check types
+        run: pnpm check-types:web
+
+      - name: Lint
+        run: pnpm lint:web
+
+      - name: Test
+        run: pnpm test:web
+
+      - name: Build
+        run: pnpm build:web
