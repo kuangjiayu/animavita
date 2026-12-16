@@ -4,12 +4,15 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "web": "pnpm --filter web",
     "backend": "pnpm --filter backend",
     "mobile": "pnpm --filter mobile",
     "e2e": "pnpm --filter e2e",
-    "test": "pnpm backend test && pnpm mobile test",
+    "test": "pnpm backend test && pnpm mobile test && pnpm test:web",
+    "test:web": "pnpm web test",
     "lint": "pnpm backend lint && pnpm mobile lint",
-    "check-types": "pnpm backend check-types && pnpm mobile check-types",
+    "check-types": "pnpm backend check-types && pnpm mobile check-types && pnpm check-types:web",
+    "check-types:web": "pnpm web check-types",
     "verify": "pnpm check-types && pnpm lint && pnpm test",
     "clean": "find . -name 'node_modules' -type d -prune -exec rm -rf '{}' +"
   },
