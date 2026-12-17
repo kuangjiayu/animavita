@@ -1,11 +1,11 @@
-name: Run web checks
+name: Run verification
 
 on:
   pull_request:
     types: [opened, synchronize, reopened]
   push:
     branches:
-      - feat/animavita-web
+      - 'feat/**'
   workflow_dispatch:
 
 concurrency:
@@ -16,8 +16,9 @@ permissions:
   contents: read
 
 jobs:
-  web:
+  verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -25,14 +26,8 @@ jobs:
       - name: Setup monorepo
         uses: ./.github/actions/setup-monorepo
 
-      - name: Check types
-        run: pnpm check-types:web
+      - name: Typecheck, lint and test
+        run: pnpm verify
 
-      - name: Lint
-        run: pnpm lint:web
-
-      - name: Test
-        run: pnpm test:web
-
-      - name: Build
+      - name: Build web
         run: pnpm build:web
