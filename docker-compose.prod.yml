@@ -60,7 +60,8 @@ services:
       # 内容审核：留空用内置关键词黑名单；填 URL 后走外部内容安全服务
       CONTENT_MODERATION_URL: ${CONTENT_MODERATION_URL:-}
       CONTENT_MODERATION_KEY: ${CONTENT_MODERATION_KEY:-}
-      CONTENT_MODERATION_FAIL_OPEN: ${CONTENT_MODERATION_FAIL_OPEN:-true}
+      # 外部审核故障时拒绝发布。本地 docker-compose.yml 仍默认放行，方便没配密钥时演示。
+      CONTENT_MODERATION_FAIL_OPEN: ${CONTENT_MODERATION_FAIL_OPEN:-false}
       # 腾讯云 TMS 文本 + IMS 图片：配了 ID/KEY 时优先于上面的 URL
       TENCENT_SECRET_ID: ${TENCENT_SECRET_ID:-}
       TENCENT_SECRET_KEY: ${TENCENT_SECRET_KEY:-}

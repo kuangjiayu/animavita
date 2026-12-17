@@ -269,7 +269,7 @@ powershell -ExecutionPolicy Bypass -File deploy\deploy.ps1
 
 - 文本：UTF-8 转 base64 调 `TextModeration`，`Block` / `Review` 都拒绝；
 - 图片：本地 `/uploads` 读文件转 base64，公网 URL 走 `FileUrl`；
-- 9 张图并发审核；服务故障按 `CONTENT_MODERATION_FAIL_OPEN` 放行或拒绝；
+- 9 张图并发审核；外部审核故障时，本地开发默认放行，生产编排默认拒绝（`CONTENT_MODERATION_FAIL_OPEN`）；
 - 13 条单测覆盖通过 / 拒绝 / Review / BizType / 本地图片 / 缺图 / 并发 / fail-open / fail-closed。
 
 **但演示环境没有配置真实密钥，线上实际跑的是关键词版。**  

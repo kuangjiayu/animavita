@@ -15,8 +15,8 @@ type Verdict = {
  *   200: { pass: true } 或 { pass: false, reason: '...' }
  *
  * 未配置 URL 或服务不可用时的行为由 CONTENT_MODERATION_FAIL_OPEN 控制：
- * - true（默认）：放行并打日志，避免审核服务故障导致用户完全无法发布
- * - false：拒绝发布，适合对合规要求更高的场景
+ * - 未设置或 true：放行并打日志，本地开发用这个，避免审核服务故障导致无法发布
+ * - false：拒绝发布。生产编排默认是 false
  */
 @Injectable()
 export default class HttpModerationProvider
