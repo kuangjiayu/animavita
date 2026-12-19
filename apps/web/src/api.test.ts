@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, request, setUnauthorizedHandler, upload } from './api'
-
-const store = new Map<string, string>()
-
-vi.stubGlobal('localStorage', {
-  getItem: (key: string) => store.get(key) ?? null,
-  setItem: (key: string, value: string) => void store.set(key, value),
-  removeItem: (key: string) => void store.delete(key),
-})
+import {
+  ApiError,
+  getAccessToken,
+  logoutWebSession,
+  request,
+  restoreSession,
+  setAccessToken,
+  setUnauthorizedHandler,
+  upload,
+} from './api'
 
 const fetchMock = vi.fn()
 vi.stubGlobal('fetch', fetchMock)
@@ -31,10 +32,9 @@ function hangingFetch(_url: string, init?: RequestInit): Promise<Response> {
 let unauthorizedCalls = 0
 
 beforeEach(() => {
-  store.clear()
-  store.set('token', 'old-access')
-  store.set('refreshToken', 'old-refresh')
-  store.set('sessionId', 'session-1')
+  setAccessToken('old-access')
+  localStorage.clear()
+  document.cookie = 'animavita_csrf=old-csrf; path=/'
   unauthorizedCalls = 0
   fetchMock.mockReset()
   setUnauthorizedHandler(() => {
@@ -47,45 +47,61 @@ afterEach(() => {
 })
 
 describe('request', () => {
-  it('200 直接返回解析后的 body', async () => {
+  it('200 直接返回解析后的 body，请求带上 credentials', async () => {
     fetchMock.mockResolvedValueOnce(response(200, { id: 'pet-1' }))
 
     const result = await request<{ id: string }>('/pets/pet-1')
 
     expect(result).toEqual({ id: 'pet-1' })
+    expect(fetchMock.mock.calls[0][1].credentials).toBe('include')
     expect(unauthorizedCalls).toBe(0)
   })
 
   it('401 → 刷新 → 用新 token 重放并成功', async () => {
     fetchMock
       .mockResolvedValueOnce(response(401, { message: 'expired' }))
-      .mockResolvedValueOnce(
-        response(200, { accessToken: 'new-access', refreshToken: 'new-refresh', sessionId: 'session-2' }),
-      )
+      .mockResolvedValueOnce(response(200, { accessToken: 'new-access' }))
       .mockResolvedValueOnce(response(200, { id: 'pet-1' }))
 
     const result = await request<{ id: string }>('/pets/pet-1')
 
     expect(result).toEqual({ id: 'pet-1' })
-    expect(store.get('token')).toBe('new-access')
+    expect(getAccessToken()).toBe('new-access')
+    expect(localStorage.getItem('token')).toBeNull()
+    expect(localStorage.getItem('refreshToken')).toBeNull()
+    expect(localStorage.getItem('sessionId')).toBeNull()
     expect(unauthorizedCalls).toBe(0)
-    // 原始请求 + 刷新 + 重放
     expect(fetchMock).toHaveBeenCalledTimes(3)
+
+    const [refreshUrl, refreshInit] = fetchMock.mock.calls[1]
+    expect(String(refreshUrl)).toContain('/auth/web/refresh')
+    expect(refreshInit.method).toBe('POST')
+    expect(refreshInit.credentials).toBe('include')
+    expect(refreshInit.headers['X-CSRF-Token']).toBe('old-csrf')
   })
 
-  it('重放之后仍然 401 时登出（本轮修复的缺口）', async () => {
+  it('没有 token 的 401 不刷新、不登出', async () => {
+    setAccessToken('')
+    fetchMock.mockResolvedValueOnce(response(401, { message: 'wrong password' }))
+
+    await expect(request('/auth/web/signIn', { method: 'POST' })).rejects.toBeInstanceOf(
+      ApiError,
+    )
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(unauthorizedCalls).toBe(0)
+  })
+
+  it('重放之后仍然 401 时登出', async () => {
     fetchMock
       .mockResolvedValueOnce(response(401, { message: 'expired' }))
-      .mockResolvedValueOnce(
-        response(200, { accessToken: 'new-access', refreshToken: 'new-refresh', sessionId: 'session-2' }),
-      )
+      .mockResolvedValueOnce(response(200, { accessToken: 'new-access' }))
       .mockResolvedValueOnce(response(401, { message: 'still unauthorized' }))
 
     await expect(request('/pets/pet-1')).rejects.toBeInstanceOf(ApiError)
     expect(unauthorizedCalls).toBe(1)
   })
 
-  it('刷新被服务端拒绝（refreshToken 过期）时登出', async () => {
+  it('刷新被服务端拒绝时登出', async () => {
     fetchMock
       .mockResolvedValueOnce(response(401, { message: 'expired' }))
       .mockResolvedValueOnce(response(401, { message: 'refresh expired' }))
@@ -108,10 +124,10 @@ describe('request', () => {
     let businessCalls = 0
 
     fetchMock.mockImplementation(async (url: string) => {
-      if (url.includes('/auth/refresh')) {
+      if (url.includes('/auth/web/refresh')) {
         refreshCalls += 1
         await new Promise((resolve) => setTimeout(resolve, 10))
-        return response(200, { accessToken: 'new-access', refreshToken: 'new-refresh', sessionId: 'session-2' })
+        return response(200, { accessToken: 'new-access' })
       }
 
       businessCalls += 1
@@ -184,18 +200,18 @@ describe('upload', () => {
   it('401 → 刷新 → 用新 token 重传并成功', async () => {
     fetchMock
       .mockResolvedValueOnce(response(401, { message: 'expired' }))
-      .mockResolvedValueOnce(
-        response(200, { accessToken: 'new-access', refreshToken: 'new-refresh', sessionId: 'session-2' }),
-      )
+      .mockResolvedValueOnce(response(200, { accessToken: 'new-access' }))
       .mockResolvedValueOnce(response(200, { url: '/uploads/a.png' }))
 
     const result = await upload<{ url: string }>('/pets/photos', new FormData())
 
     expect(result).toEqual({ url: '/uploads/a.png' })
-    expect(store.get('token')).toBe('new-access')
+    expect(getAccessToken()).toBe('new-access')
     expect(unauthorizedCalls).toBe(0)
     expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(fetchMock.mock.calls[2][1].headers.Authorization).toBe('Bearer new-access')
+    expect(fetchMock.mock.calls[2][1].headers.Authorization).toBe(
+      'Bearer new-access',
+    )
   })
 
   it('刷新被服务端拒绝时登出', async () => {
@@ -203,22 +219,23 @@ describe('upload', () => {
       .mockResolvedValueOnce(response(401, { message: 'expired' }))
       .mockResolvedValueOnce(response(401, { message: 'refresh expired' }))
 
-    await expect(upload('/pets/photos', new FormData())).rejects.toBeInstanceOf(ApiError)
+    await expect(upload('/pets/photos', new FormData())).rejects.toBeInstanceOf(
+      ApiError,
+    )
     expect(unauthorizedCalls).toBe(1)
-    // 先打到上传接口，再打刷新接口；不能在刷新之前就登出
     expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(String(fetchMock.mock.calls[1][0])).toContain('/auth/refresh')
+    expect(String(fetchMock.mock.calls[1][0])).toContain('/auth/web/refresh')
   })
 
   it('重传之后仍然 401 时登出', async () => {
     fetchMock
       .mockResolvedValueOnce(response(401, { message: 'expired' }))
-      .mockResolvedValueOnce(
-        response(200, { accessToken: 'new-access', refreshToken: 'new-refresh', sessionId: 'session-2' }),
-      )
+      .mockResolvedValueOnce(response(200, { accessToken: 'new-access' }))
       .mockResolvedValueOnce(response(401, { message: 'still unauthorized' }))
 
-    await expect(upload('/pets/photos', new FormData())).rejects.toBeInstanceOf(ApiError)
+    await expect(upload('/pets/photos', new FormData())).rejects.toBeInstanceOf(
+      ApiError,
+    )
     expect(unauthorizedCalls).toBe(1)
     expect(fetchMock).toHaveBeenCalledTimes(3)
   })
@@ -228,7 +245,9 @@ describe('upload', () => {
       .mockResolvedValueOnce(response(401, { message: 'expired' }))
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
 
-    await expect(upload('/pets/photos', new FormData())).rejects.toBeInstanceOf(ApiError)
+    await expect(upload('/pets/photos', new FormData())).rejects.toBeInstanceOf(
+      ApiError,
+    )
     expect(unauthorizedCalls).toBe(0)
   })
 
@@ -252,14 +271,10 @@ describe('upload', () => {
     let uploadCalls = 0
 
     fetchMock.mockImplementation(async (url: string) => {
-      if (url.includes('/auth/refresh')) {
+      if (url.includes('/auth/web/refresh')) {
         refreshCalls += 1
         await new Promise((resolve) => setTimeout(resolve, 10))
-        return response(200, {
-          accessToken: 'new-access',
-          refreshToken: 'new-refresh',
-          sessionId: 'session-2',
-        })
+        return response(200, { accessToken: 'new-access' })
       }
 
       if (url.includes('/uploads')) {
@@ -285,5 +300,51 @@ describe('upload', () => {
     expect(refreshCalls).toBe(1)
     expect(requestCalls).toBe(2)
     expect(uploadCalls).toBe(2)
+  })
+})
+
+describe('cookie session', () => {
+  it('restoreSession 用 cookie 恢复 access token', async () => {
+    setAccessToken('')
+    fetchMock.mockResolvedValueOnce(response(200, { accessToken: 'restored' }))
+
+    await expect(restoreSession()).resolves.toBe('restored')
+    expect(getAccessToken()).toBe('restored')
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(String(url)).toContain('/auth/web/refresh')
+    expect(init.method).toBe('POST')
+    expect(init.credentials).toBe('include')
+    expect(init.headers['X-CSRF-Token']).toBe('old-csrf')
+  })
+
+  it('restoreSession 在没有 CSRF cookie 时不发请求', async () => {
+    setAccessToken('')
+    document.cookie =
+      'animavita_csrf=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
+
+    await expect(restoreSession()).resolves.toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('restoreSession 遇到 401 返回 null 而不是让调用方崩溃', async () => {
+    setAccessToken('')
+    fetchMock.mockResolvedValueOnce(response(401, { message: 'expired' }))
+
+    await expect(restoreSession()).resolves.toBeNull()
+  })
+
+  it('logoutWebSession 带 token 和 CSRF 调用服务端，并清掉内存 token', async () => {
+    fetchMock.mockResolvedValueOnce(response(200, { message: 'ok' }))
+
+    await logoutWebSession()
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(String(url)).toContain('/auth/web/logout')
+    expect(init.method).toBe('POST')
+    expect(init.credentials).toBe('include')
+    expect(init.headers.Authorization).toBe('Bearer old-access')
+    expect(init.headers['X-CSRF-Token']).toBe('old-csrf')
+    expect(getAccessToken()).toBe('')
   })
 })

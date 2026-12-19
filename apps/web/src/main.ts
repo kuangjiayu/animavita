@@ -16,7 +16,7 @@ elementComponents.forEach((component) => app.use(component))
 
 // 401 → 清登录态 → 回登录页（在这里注册，避免 api 层 import store）
 setUnauthorizedHandler(() => {
-  useAuth().signOut()
+  useAuth().clearSession()
   router.push('/login')
 })
 

@@ -34,20 +34,45 @@ export function setUnauthorizedHandler(handler: () => void) {
   onUnauthorized = handler
 }
 
-// 从浏览器存储里取 token；没有就返回空对象。
-// 为什么不从 pinia 取：api 不能 import store（循环依赖），而 localStorage 由 signIn/signOut 同步维护。
-function authHeader(): Record<string, string> {
-  const token = localStorage.getItem('token')
-  return token ? { Authorization: `Bearer ${token}` } : {}
+// access token 只存在内存；refresh token 和会话 id 在 HttpOnly Cookie 里。
+let accessToken = ''
+
+export function setAccessToken(token: string) {
+  accessToken = token
 }
 
-type Tokens = { accessToken: string; refreshToken: string; sessionId: string }
+export function getAccessToken(): string {
+  return accessToken
+}
 
-function saveTokens(tokens: Tokens) {
-  localStorage.setItem('token', tokens.accessToken)
-  // 后端会轮换 refresh token（旧的立即失效），所以必须覆盖
-  localStorage.setItem('refreshToken', tokens.refreshToken)
-  localStorage.setItem('sessionId', tokens.sessionId)
+function authHeader(): Record<string, string> {
+  return accessToken ? { Authorization: `Bearer ${accessToken}` } : {}
+}
+
+const CSRF_COOKIE = 'animavita_csrf'
+
+function readCookie(name: string): string {
+  if (typeof document === 'undefined') return ''
+  const prefix = `${name}=`
+
+  for (const part of document.cookie.split(';')) {
+    const item = part.trim()
+    if (!item.startsWith(prefix)) continue
+
+    const value = item.slice(prefix.length)
+    try {
+      return decodeURIComponent(value)
+    } catch {
+      return value
+    }
+  }
+
+  return ''
+}
+
+function csrfHeader(): Record<string, string> {
+  const token = readCookie(CSRF_COOKIE)
+  return token ? { 'X-CSRF-Token': token } : {}
 }
 
 /**
@@ -75,7 +100,11 @@ async function fetchWithTimeout(
   }, timeoutMs)
 
   try {
-    return await fetch(url, { ...init, signal: controller.signal })
+    return await fetch(url, {
+      ...init,
+      credentials: init.credentials ?? 'include',
+      signal: controller.signal,
+    })
   } catch (error) {
     if (timedOut) throw new ApiError(0, '请求超时，请稍后重试', 'TIMEOUT')
     if (callerSignal?.aborted) throw error
@@ -86,29 +115,27 @@ async function fetchWithTimeout(
   }
 }
 
-/** 用 refreshToken 换一套新令牌。不能走 request()，否则 401 时会递归刷新。 */
+/** 用 HttpOnly refresh cookie 换新的 access token。不能走 request()，否则 401 时会递归刷新。 */
 async function doRefresh(): Promise<void> {
-  const refreshToken = localStorage.getItem('refreshToken')
-  const sessionId = localStorage.getItem('sessionId')
+  const csrf = readCookie(CSRF_COOKIE)
 
-  if (!refreshToken || !sessionId) {
-    throw new ApiError(401, 'No refresh token')
-  }
+  if (!csrf) throw new ApiError(401, 'No active session')
 
   const res = await fetchWithTimeout(
-    `${BASE}/auth/refresh`,
+    `${BASE}/auth/web/refresh`,
     {
-      headers: {
-        Authorization: `Bearer ${refreshToken}`,
-        'session-id': sessionId,
-      },
+      method: 'POST',
+      headers: { 'X-CSRF-Token': csrf },
     },
     REFRESH_TIMEOUT_MS,
   )
 
   if (!res.ok) throw new ApiError(res.status, 'Refresh failed')
 
-  saveTokens((await res.json()) as Tokens)
+  const data = (await res.json()) as { accessToken?: string }
+  if (!data?.accessToken) throw new ApiError(401, 'Refresh failed')
+
+  setAccessToken(data.accessToken)
 }
 
 // single-flight：并发多个 401 时只发一次刷新，其余请求复用同一个 Promise
@@ -121,6 +148,27 @@ function refreshOnce(): Promise<void> {
     })
   }
   return refreshing
+}
+
+/**
+ * 页面启动时用 refresh cookie 恢复会话。
+ * 没有会话（401/403）返回 null；网络错误向上抛，交给调用方决定怎么提示。
+ */
+export async function restoreSession(): Promise<string | null> {
+  if (!readCookie(CSRF_COOKIE)) return null
+
+  try {
+    await refreshOnce()
+    return accessToken
+  } catch (error) {
+    if (
+      error instanceof ApiError &&
+      (error.status === 401 || error.status === 403)
+    ) {
+      return null
+    }
+    throw error
+  }
 }
 
 /**
@@ -194,6 +242,18 @@ export async function request<T>(
     () => request<T>(path, init, true),
     REQUEST_TIMEOUT_MS,
   )
+}
+
+/** 退出登录：服务端撤销会话并清 Cookie；无论请求结果如何都清掉内存 token。 */
+export async function logoutWebSession(): Promise<void> {
+  try {
+    await request('/auth/web/logout', {
+      method: 'POST',
+      headers: csrfHeader(),
+    })
+  } finally {
+    setAccessToken('')
+  }
 }
 
 /** 把后端返回的相对路径（/uploads/x.png）拼成可用的绝对地址 */

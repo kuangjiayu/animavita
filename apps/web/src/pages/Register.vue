@@ -8,9 +8,7 @@ import { request } from '../api'
 
 type Session = {
   accessToken: string
-  refreshToken: string
   name: string
-  sessionId: string
 }
 
 const router = useRouter()
@@ -53,7 +51,7 @@ async function submit() {
   loading.value = true
   try {
     // 第一步：创建账号，后端会直接返回一套会话
-    const session = await request<Session>('/auth/signUp', {
+    const session = await request<Session>('/auth/web/signUp', {
       method: 'POST',
       body: JSON.stringify({
         name: form.name,
