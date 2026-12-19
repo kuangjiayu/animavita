@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'path';
+import * as cookieParser from 'cookie-parser';
 import { AppModule } from './modules/app.module';
 import { ErrorMapperInterceptor } from './infra/interceptors/error-mapper.interceptor';
 
@@ -24,6 +25,7 @@ function resolveCorsOrigin(): string | string[] | boolean {
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
+  app.use(cookieParser());
   app.useGlobalInterceptors(new ErrorMapperInterceptor());
   app.enableCors({ origin: resolveCorsOrigin(), credentials: true });
 
