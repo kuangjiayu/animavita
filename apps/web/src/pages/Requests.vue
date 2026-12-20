@@ -1,237 +1,194 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
-import { useRouter } from "vue-router";
-import { ElMessage, ElMessageBox } from "element-plus";
-import { useAuth } from "../stores/auth";
-import { request } from "../api";
-import AppHeader from "../components/AppHeader.vue";
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { useAuth } from '../stores/auth'
+import { request } from '../api'
+import AppHeader from '../components/AppHeader.vue'
+import {
+  useAdoptionRequestDetailQuery,
+  useAdoptionRequestTransitionMutation,
+  useMyAdoptionRequestsQuery,
+} from '../features/adoption/composables/useAdoptionRequests'
+import type {
+  AdoptionAction,
+  AdoptionRequest,
+  AdoptionRequestStatus,
+} from '../features/adoption/types/adoption.types'
 
-type Status = "pending" | "accepted" | "denied" | "cancelled";
+type Status = AdoptionRequestStatus
 
-type AdoptionRequest = {
-  id: string;
-  status: Status;
-  createdAt: string;
-  pet: {
-    id: string;
-    name: string;
-    breed: string;
-    owner: { id: string; name: string };
-  };
-  adopter: { id: string; name: string };
-};
+const router = useRouter()
+const auth = useAuth()
 
-const router = useRouter();
-const auth = useAuth();
+const {
+  data: requestData,
+  isLoading,
+  isFetching,
+  error,
+  refetch,
+} = useMyAdoptionRequestsQuery()
+const list = computed(() => requestData.value ?? [])
+const errorMessage = computed(() =>
+  error.value instanceof Error ? error.value.message : '',
+)
 
-const list = ref<AdoptionRequest[]>([]);
-const loading = ref(true);
-const error = ref("");
-
-// 后端按角色返回：adopter 拿到"我发起的"，owner 拿到"我收到的"
-async function load() {
-  loading.value = true;
-  error.value = "";
-  try {
-    list.value = await request<AdoptionRequest[]>("/adoption-requests/my");
-  } catch (e) {
-    error.value = (e as Error).message;
-  } finally {
-    loading.value = false;
-  }
+async function refresh() {
+  await refetch()
 }
 
-// 我是申请人吗？（用 adopter.id 和我的 userId 比，比问"我是什么角色"更直接）
+// 我是申请人吗？（用 adopter.id 和我的 userId 比，比问“我是什么角色”更直接）
 function isMine(req: AdoptionRequest) {
-  return req.adopter.id === auth.userId;
+  return req.adopter.id === auth.userId
+}
+
+const { mutateAsync: transitionRequest } =
+  useAdoptionRequestTransitionMutation()
+const busyId = ref('')
+
+async function transition(
+  req: AdoptionRequest,
+  action: AdoptionAction,
+  successText: string,
+) {
+  if (busyId.value) return false
+
+  busyId.value = req.id
+  try {
+    await transitionRequest({ id: req.id, action })
+    ElMessage.success(successText)
+    return true
+  } catch (e) {
+    ElMessage.error((e as Error).message)
+    return false
+  } finally {
+    busyId.value = ''
+  }
 }
 
 /**
  * 取消是不可逆的：按领域规则，一人一宠只能申请一次，而且申请过的宠物
  * 不会再出现在「附近的宠物」里，所以必须在提交前明确告知后果。
  */
-async function cancel(req: AdoptionRequest) {
+async function confirmCancel(req: AdoptionRequest) {
   try {
     await ElMessageBox.confirm(
-      "取消后这条申请无法恢复：你不能再申请这只宠物，它也不会再出现在你的附近列表里。",
-      "确认取消申请？",
+      '取消后这条申请无法恢复：你不能再申请这只宠物，它也不会再出现在你的附近列表里。',
+      '确认取消申请？',
       {
-        confirmButtonText: "仍要取消",
-        cancelButtonText: "再想想",
-        type: "warning",
+        confirmButtonText: '仍要取消',
+        cancelButtonText: '再想想',
+        type: 'warning',
       },
-    );
+    )
   } catch {
-    return; // 用户点了「再想想」
+    return false // 用户点了「再想想」
   }
 
-  await transition(req, "cancelled", "cancel", "已取消申请");
+  return transition(req, 'cancel', '已取消申请')
+}
+
+async function cancel(req: AdoptionRequest) {
+  await confirmCancel(req)
 }
 
 async function accept(req: AdoptionRequest) {
-  await transition(req, "accepted", "accept", "已同意该申请");
+  await transition(req, 'accept', '已同意该申请')
 }
 
 async function deny(req: AdoptionRequest) {
-  await transition(req, "denied", "deny", "已拒绝该申请");
-}
-
-const busyId = ref("");
-
-/**
- * 乐观更新：先改 UI，再发请求；失败回滚。
- * - 好处：点击立刻有反馈，不用等网络往返
- * - 代价：必须记住旧状态，失败时还原，否则前端会"假装成功"
- */
-async function transition(
-  req: AdoptionRequest,
-  next: Status,
-  action: "cancel" | "accept" | "deny",
-  successText: string,
-) {
-  if (busyId.value) return;
-
-  const previous = req.status;
-  busyId.value = req.id;
-  req.status = next;
-
-  try {
-    await request(`/adoption-requests/${req.id}/${action}`, { method: "PATCH" });
-    ElMessage.success(successText);
-  } catch (e) {
-    req.status = previous;
-    ElMessage.error((e as Error).message);
-  } finally {
-    busyId.value = "";
-  }
+  await transition(req, 'deny', '已拒绝该申请')
 }
 
 const statusMap: Record<
   Status,
-  { label: string; type: "warning" | "success" | "danger" | "info" }
+  { label: string; type: 'warning' | 'success' | 'danger' | 'info' }
 > = {
-  pending: { label: "待处理", type: "warning" },
-  accepted: { label: "已同意", type: "success" },
-  denied: { label: "已拒绝", type: "danger" },
-  cancelled: { label: "已取消", type: "info" },
-};
+  pending: { label: '待处理', type: 'warning' },
+  accepted: { label: '已同意', type: 'success' },
+  denied: { label: '已拒绝', type: 'danger' },
+  cancelled: { label: '已取消', type: 'info' },
+}
 
 /* ---------- 审批视图：送养人看申请人情况后再决定 ---------- */
 
-type Questionnaire = {
-  housing: string;
-  hasExperience: boolean;
-  dailyHours: number;
-  familyAgreed: boolean;
-  note: string;
-};
-
-type RequestDetail = {
-  id: string;
-  status: Status;
-  denialReason: string | null;
-  pet: { id: string; name: string; breed: string; photo: string };
-  adopter: {
-    id: string;
-    name: string;
-    reputation: {
-      score: number;
-      missedCount: number;
-      completedCount: number;
-      pendingCount: number;
-    };
-  };
-  questionnaire: Questionnaire | null;
-};
-
-const detailOpen = ref(false);
-const detail = ref<RequestDetail | null>(null);
-const detailLoading = ref(false);
-const openingChat = ref(false);
+const detailOpen = ref(false)
+const detailId = ref('')
+const {
+  data: detail,
+  isLoading: detailLoading,
+  error: detailError,
+} = useAdoptionRequestDetailQuery(detailId, detailOpen)
+const detailErrorMessage = computed(() =>
+  detailError.value instanceof Error ? detailError.value.message : '',
+)
 
 /** 当前抽屉是不是「我收到的申请」：只有宠物主人才有同意/拒绝权 */
-const detailIsOwner = ref(false);
+const selectedRequest = computed(() =>
+  list.value.find((item) => item.id === detailId.value),
+)
+const detailIsOwner = computed(
+  () => selectedRequest.value?.pet.owner.id === auth.userId,
+)
 const detailIsMine = computed(
   () => detail.value?.adopter.id === auth.userId,
-);
+)
+
+const openingChat = ref(false)
 
 const housingLabels: Record<string, string> = {
-  own: "自有住房",
-  rent: "租房",
-  family: "与家人同住",
-};
+  own: '自有住房',
+  rent: '租房',
+  family: '与家人同住',
+}
 
-async function openDetail(req: AdoptionRequest) {
-  detailOpen.value = true;
-  detailLoading.value = true;
-  detail.value = null;
-  detailIsOwner.value = req.pet.owner.id === auth.userId;
-
-  try {
-    detail.value = await request<RequestDetail>(`/adoption-requests/${req.id}`);
-  } catch (e) {
-    ElMessage.error((e as Error).message);
-    detailOpen.value = false;
-  } finally {
-    detailLoading.value = false;
-  }
+function openDetail(req: AdoptionRequest) {
+  detailId.value = req.id
+  detailOpen.value = true
 }
 
 /** 从审批抽屉直接和申请人聊 */
 async function chatWithAdopter() {
-  if (!detail.value || openingChat.value) return;
+  if (!detail.value || openingChat.value) return
 
-  openingChat.value = true;
+  openingChat.value = true
   try {
-    const { id } = await request<{ id: string }>("/chat/conversations", {
-      method: "POST",
+    const { id } = await request<{ id: string }>('/chat/conversations', {
+      method: 'POST',
       // 主人发起会话时必须指明和哪位申请人聊
       body: JSON.stringify({
         petId: detail.value.pet.id,
         adopterId: detail.value.adopter.id,
       }),
-    });
-    router.push(`/chat/${id}`);
+    })
+    router.push(`/chat/${id}`)
   } catch (e) {
-    ElMessage.error((e as Error).message);
+    ElMessage.error((e as Error).message)
   } finally {
-    openingChat.value = false;
+    openingChat.value = false
   }
 }
 
-/** 抽屉里同意/拒绝后同步列表与抽屉状态 */
-async function decide(action: "accept" | "deny") {
-  if (!detail.value || !detailIsOwner.value) return;
+/** 抽屉里同意/拒绝后，列表与详情由 mutation 的缓存更新同步 */
+async function decide(action: 'accept' | 'deny') {
+  if (!selectedRequest.value || !detailIsOwner.value) return
 
-  const target = list.value.find((item) => item.id === detail.value?.id);
-  if (!target) return;
-
-  const next: Status = action === "accept" ? "accepted" : "denied";
-  await transition(
-    target,
-    next,
+  const ok = await transition(
+    selectedRequest.value,
     action,
-    action === "accept" ? "已同意该申请" : "已拒绝该申请",
-  );
-  detail.value = { ...detail.value, status: target.status };
+    action === 'accept' ? '已同意该申请' : '已拒绝该申请',
+  )
 
-  if (action === "accept") detailOpen.value = false;
+  if (ok && action === 'accept') detailOpen.value = false
 }
 
 /** 申请人从抽屉里取消自己的申请（和列表里的取消是同一个确认流程） */
 async function cancelDetail() {
-  if (!detail.value || !detailIsMine.value) return;
+  if (!selectedRequest.value || !detailIsMine.value) return
 
-  const target = list.value.find((item) => item.id === detail.value?.id);
-  if (!target) return;
-
-  await cancel(target);
-  detail.value = { ...detail.value, status: target.status };
-
-  if (target.status === "cancelled") detailOpen.value = false;
+  const ok = await confirmCancel(selectedRequest.value)
+  if (ok) detailOpen.value = false
 }
-
-onMounted(load);
 </script>
 
 <template>
@@ -242,19 +199,19 @@ onMounted(load);
         <h2 class="title">我的申请</h2>
         <p class="sub">申请人看到自己发起的；宠物主人看到收到的</p>
       </div>
-      <el-button text :loading="loading" @click="load">↻ 刷新</el-button>
+      <el-button text :loading="isFetching" @click="refresh">↻ 刷新</el-button>
     </div>
 
     <el-alert
-      v-if="error"
-      :title="error"
+      v-if="errorMessage"
+      :title="errorMessage"
       type="error"
       show-icon
       :closable="false"
       class="mt"
     />
 
-    <el-skeleton v-else-if="loading" :rows="5" animated class="mt" />
+    <el-skeleton v-else-if="isLoading" :rows="5" animated class="mt" />
 
     <el-empty
       v-else-if="list.length === 0"
@@ -351,6 +308,14 @@ onMounted(load);
     <!-- 审批抽屉：先看申请人情况，再决定同意或拒绝 -->
     <el-drawer v-model="detailOpen" title="领养申请详情" size="420px">
       <el-skeleton v-if="detailLoading" :rows="6" animated />
+
+      <el-alert
+        v-else-if="detailErrorMessage"
+        :title="detailErrorMessage"
+        type="error"
+        show-icon
+        :closable="false"
+      />
 
       <div v-else-if="detail" class="detail">
         <div class="pet-row">
