@@ -6,6 +6,7 @@ import {
   setAccessToken,
   logoutWebSession,
 } from '../api'
+import { queryClient } from '../shared/api/query-client'
 
 type Session = {
   accessToken: string
@@ -61,6 +62,8 @@ export const useAuth = defineStore('auth', () => {
 
   /** 登录/注册成功后写入内存会话；token 不落地到 localStorage */
   function applySession(data: Session) {
+    // 会话变更时清掉上一个账号的服务端数据缓存
+    queryClient.clear()
     token.value = data.accessToken
     name.value = data.name
     setAccessToken(data.accessToken)
@@ -81,6 +84,7 @@ export const useAuth = defineStore('auth', () => {
   }
 
   function clearSession() {
+    queryClient.clear()
     token.value = ''
     name.value = ''
     role.value = ''

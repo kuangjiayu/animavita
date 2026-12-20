@@ -1,70 +1,56 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuth } from '../stores/auth'
 import { request } from '../api'
 import AppHeader from '../components/AppHeader.vue'
-import type { PetDetail } from '../types'
 import { breedLabel, label } from '../utils/labels'
+import {
+  useApplyAdoptionMutation,
+  useFavoriteMutation,
+  usePetDetailQuery,
+  usePetFavoriteQuery,
+} from '../features/pets/composables/usePetDetail'
+import type {
+  AdoptionQuestionnaire,
+} from '../features/pets/types/pet.types'
 import type { FollowUp } from '../types/follow-up'
-
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuth()
 
-const pet = ref<PetDetail | null>(null)
-const loading = ref(true)
-const error = ref('')
+const petId = computed(() => String(route.params.id))
 
-// 前端判断"是不是我的宠物"：接口返回的 ownerId 与 JWT 里的 sub 比对
+const { data: pet, isLoading, error } = usePetDetailQuery(petId)
+const errorMessage = computed(() =>
+  error.value instanceof Error ? error.value.message : '',
+)
+
+// 前端判断“是不是我的宠物”：接口返回的 ownerId 与 JWT 里的 sub 比对
 const isOwner = computed(() => !!pet.value && pet.value.ownerId === auth.userId)
 
-async function load() {
-  loading.value = true
-  error.value = ''
-  try {
-    pet.value = await request<PetDetail>(`/pets/${route.params.id}`)
-  } catch (e) {
-    error.value = (e as Error).message
-  } finally {
-    loading.value = false
-  }
-}
+const canFavorite = computed(
+  () => !!auth.role && !!pet.value && !isOwner.value && auth.role !== 'admin',
+)
+const { data: favoriteState } = usePetFavoriteQuery(petId, canFavorite)
+const favorited = computed(() => favoriteState.value?.favorited ?? false)
 
-const applied = ref(false)
-const favorited = ref(false)
-const favoriting = ref(false)
-
-async function loadFavorite() {
-  if (!pet.value || isOwner.value) return
-
-  try {
-    const data = await request<{ favorited: boolean }>(`/pets/${pet.value.id}/favorite`)
-    favorited.value = data.favorited
-  } catch {
-    // 未登录等情况静默处理，不影响详情展示
-  }
-}
+const {
+  mutateAsync: toggleFavoriteMutation,
+  isPending: favoriting,
+} = useFavoriteMutation()
 
 async function toggleFavorite() {
   if (!pet.value || favoriting.value) return
 
   const target = !favorited.value
-  favorited.value = target
-  favoriting.value = true
-
   try {
-    await request(`/pets/${pet.value.id}/favorite`, {
-      method: target ? 'PUT' : 'DELETE',
-    })
+    await toggleFavoriteMutation({ petId: pet.value.id, favorited: target })
     ElMessage.success(target ? '已加入收藏' : '已取消收藏')
   } catch (e) {
-    favorited.value = !target
     ElMessage.error((e as Error).message)
-  } finally {
-    favoriting.value = false
   }
 }
 
@@ -89,15 +75,21 @@ async function startChat() {
 }
 
 const applyOpen = ref(false)
-const submittingApply = ref(false)
+const applied = ref(false)
 
-const questionnaire = ref({
-  housing: 'own' as 'own' | 'rent' | 'family',
+const emptyQuestionnaire = (): AdoptionQuestionnaire => ({
+  housing: 'own',
   hasExperience: false,
   dailyHours: 4,
   familyAgreed: true,
   note: '',
 })
+const questionnaire = ref<AdoptionQuestionnaire>(emptyQuestionnaire())
+
+const {
+  mutateAsync: submitApplication,
+  isPending: submittingApply,
+} = useApplyAdoptionMutation()
 
 /** 申请领养：先填问卷，送养人看到这些信息才能判断 */
 function apply() {
@@ -107,40 +99,48 @@ function apply() {
 async function submitApply() {
   if (!pet.value || submittingApply.value) return
 
-  submittingApply.value = true
   try {
-    await request(`/pets/${pet.value.id}/request`, {
-      method: 'POST',
-      body: JSON.stringify({ questionnaire: questionnaire.value }),
+    await submitApplication({
+      petId: pet.value.id,
+      questionnaire: questionnaire.value,
     })
     applied.value = true
     applyOpen.value = false
     ElMessage.success('申请已发送，可以再和送养人聊聊')
   } catch (e) {
     ElMessage.error((e as Error).message)
-  } finally {
-    submittingApply.value = false
   }
 }
 
 const followUps = ref<FollowUp[]>([])
 
 /** 送养人视角：看这只宠物领养后的回访记录（成长记录） */
-async function loadFollowUps() {
-  if (!pet.value || !isOwner.value) return
-
+async function loadFollowUps(id: string) {
   try {
-    followUps.value = await request<FollowUp[]>(`/pets/${pet.value.id}/follow-ups`)
+    followUps.value = await request<FollowUp[]>(`/pets/${id}/follow-ups`)
   } catch {
     // 未领养或无权查看时忽略
   }
 }
 
-onMounted(async () => {
-  await load()
-  await loadFavorite()
-  await loadFollowUps()
+watch(petId, () => {
+  applied.value = false
+  applyOpen.value = false
+  questionnaire.value = emptyQuestionnaire()
+  followUps.value = []
 })
+
+watch(
+  [pet, isOwner],
+  ([currentPet, owner]) => {
+    if (!currentPet || !owner) {
+      followUps.value = []
+      return
+    }
+    loadFollowUps(currentPet.id)
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -148,9 +148,9 @@ onMounted(async () => {
   <div class="page">
     <el-button text class="back" @click="router.push('/pets')">‹ 返回列表</el-button>
 
-    <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" class="mt" />
+    <el-alert v-if="errorMessage" :title="errorMessage" type="error" show-icon :closable="false" class="mt" />
 
-    <el-skeleton v-else-if="loading" :rows="6" animated class="mt" />
+    <el-skeleton v-else-if="isLoading" :rows="6" animated class="mt" />
 
     <el-card v-else-if="pet" class="detail">
       <div class="layout">

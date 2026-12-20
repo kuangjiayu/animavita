@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 import PetCard from './PetCard.vue'
-import type { Pet } from '../types'
+import type { Pet } from '../types/pet.types'
 
 const pet: Pet = {
   id: 'pet-1',

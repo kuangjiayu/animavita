@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuth } from './auth'
+import { queryClient } from '../shared/api/query-client'
 
 const api = vi.hoisted(() => ({
   request: vi.fn(),
@@ -57,6 +58,7 @@ describe('auth store', () => {
   it('signIn uses the cookie endpoint and keeps the token in memory only', async () => {
     localStorage.setItem('role', 'owner')
     api.request.mockResolvedValue({ accessToken: 'new-access', name: 'Alice' })
+    const clearCache = vi.spyOn(queryClient, 'clear')
     const auth = useAuth()
 
     await auth.signIn('alice@example.com', 'secret')
@@ -76,11 +78,14 @@ describe('auth store', () => {
     expect(localStorage.getItem('sessionId')).toBeNull()
     expect(localStorage.getItem('role')).toBeNull()
     expect(api.setAccessToken).toHaveBeenCalledWith('new-access')
+    expect(clearCache).toHaveBeenCalled()
+    clearCache.mockRestore()
   })
 
   it('signOut clears local state even when the server logout fails', async () => {
     api.restoreSession.mockResolvedValue('access')
     api.logoutWebSession.mockRejectedValue(new Error('network down'))
+    const clearCache = vi.spyOn(queryClient, 'clear')
     const auth = useAuth()
     await auth.initialize()
 
@@ -93,5 +98,7 @@ describe('auth store', () => {
     expect(localStorage.getItem('name')).toBeNull()
     expect(localStorage.getItem('role')).toBeNull()
     expect(api.setAccessToken).toHaveBeenCalledWith('')
+    expect(clearCache).toHaveBeenCalled()
+    clearCache.mockRestore()
   })
 })

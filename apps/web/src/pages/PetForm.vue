@@ -3,12 +3,16 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules, UploadRequestOptions } from 'element-plus'
-import { request, upload, assetUrl } from '../api'
+import { upload, assetUrl } from '../api'
 import AppHeader from '../components/AppHeader.vue'
+import { useCreatePetMutation } from '../features/pets/composables/usePets'
 
 const router = useRouter()
 const formRef = ref<FormInstance>()
-const loading = ref(false)
+const {
+  mutateAsync: createPetMutation,
+  isPending: submitting,
+} = useCreatePetMutation()
 
 const name = ref('')
 const breed = ref('')
@@ -75,29 +79,23 @@ async function submit() {
     return
   }
 
-  loading.value = true
   try {
-    await request('/pets', {
-      method: 'POST',
-      body: JSON.stringify({
-        name: name.value,
-        breed: breed.value,
-        type: type.value,
-        gender: gender.value,
-        maturity: maturity.value,
-        size: size.value,
-        observations: observations.value,
-        // 图片上传走 S3 预签名，本地环境没有，先直接填 URL
-        photos: photo.value ? [photo.value] : [],
-      }),
+    await createPetMutation({
+      name: name.value,
+      breed: breed.value,
+      type: type.value,
+      gender: gender.value,
+      maturity: maturity.value,
+      size: size.value,
+      observations: observations.value,
+      // 图片上传走 S3 预签名，本地环境没有，先直接填 URL
+      photos: photo.value ? [photo.value] : [],
     })
 
     ElMessage.success('发布成功')
     router.push('/pets')
   } catch (e) {
     ElMessage.error((e as Error).message)
-  } finally {
-    loading.value = false
   }
 }
 
@@ -248,7 +246,7 @@ async function uploadImage(options: UploadRequestOptions) {
 
           <el-col :span="24">
             <div class="actions">
-              <el-button type="primary" :loading="loading" @click="submit">发布</el-button>
+              <el-button type="primary" :loading="submitting" @click="submit">发布</el-button>
               <el-button @click="goBack">取消</el-button>
             </div>
           </el-col>

@@ -1,19 +1,15 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { request } from '../api'
-import { useAsync } from '../composables/useAsync'
 import AppHeader from '../components/AppHeader.vue'
-import PetCard from '../components/PetCard.vue'
-import type { Pet } from '../types'
+import PetCard from '../features/pets/components/PetCard.vue'
+import { useFavoritePetsQuery } from '../features/pets/composables/usePets'
 
 const router = useRouter()
-
-const { data: pets, loading, error, run: load } = useAsync<Pet[]>(() =>
-  request<Pet[]>('/pets/favorites'),
+const { data: pets, isLoading, error } = useFavoritePetsQuery()
+const errorMessage = computed(() =>
+  error.value instanceof Error ? error.value.message : '',
 )
-
-onMounted(load)
 </script>
 
 <template>
@@ -27,8 +23,8 @@ onMounted(load)
       <el-button text @click="router.push('/pets')">‹ 返回宠物</el-button>
     </div>
 
-    <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" class="mt" />
-    <el-skeleton v-else-if="loading" :rows="4" animated class="mt" />
+    <el-alert v-if="errorMessage" :title="errorMessage" type="error" show-icon :closable="false" class="mt" />
+    <el-skeleton v-else-if="isLoading" :rows="4" animated class="mt" />
     <el-empty v-else-if="!pets || pets.length === 0" description="还没有收藏任何宠物" class="mt" />
 
     <el-row v-else :gutter="20" class="mt">

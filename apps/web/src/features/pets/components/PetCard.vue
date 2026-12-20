@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { Pet } from '../types'
-import { label } from '../utils/labels'
+import type { Pet } from '../types/pet.types'
+import { label } from '../../../utils/labels'
 
 const props = defineProps<{ pet: Pet }>()
 

@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, watch } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { request } from '../api'
 import { useAuth } from '../stores/auth'
-import { useAsync } from '../composables/useAsync'
 import AppHeader from '../components/AppHeader.vue'
-import PetCard from '../components/PetCard.vue'
-import type { Pet } from '../types'
+import PetCard from '../features/pets/components/PetCard.vue'
+import { usePetsQuery } from '../features/pets/composables/usePets'
+import type { PetFilters } from '../features/pets/types/pet.types'
 
 const router = useRouter()
 const auth = useAuth()
@@ -22,7 +21,7 @@ const subtitle = computed(() => {
   return isAdopter.value ? '按距离推荐，可申请领养' : '你发布的宠物，点卡片查看详情'
 })
 
-const filters = reactive({
+const filters = reactive<PetFilters>({
   type: '',
   gender: '',
   size: '',
@@ -30,26 +29,38 @@ const filters = reactive({
 })
 
 const hasFilters = computed(() => Object.values(filters).some(Boolean))
+const roleError = ref('')
 
-function buildQuery() {
-  const params = new URLSearchParams({ radius: '500' })
+const { data: pets, isFetching, error, refetch } = usePetsQuery(
+  computed(() => auth.role),
+  filters,
+)
 
-  for (const [key, value] of Object.entries(filters)) {
-    if (value) params.set(key, value)
+const loading = computed(() =>
+  !auth.role ? !roleError.value : isFetching.value,
+)
+const errorMessage = computed(
+  () =>
+    roleError.value ||
+    (error.value instanceof Error ? error.value.message : ''),
+)
+
+async function ensureRole() {
+  if (auth.role) return
+  roleError.value = ''
+  try {
+    await auth.loadRole()
+  } catch (e) {
+    roleError.value = (e as Error).message
   }
-
-  return `/pets/nearMe?${params.toString()}`
 }
 
-// 同一份 UI，三种数据源：管理员看全部（只读），主人看自己的，领养人看附近的
-const { data: pets, loading, error, run: fetchPets } = useAsync<Pet[]>(() => {
-  if (isAdmin.value) return request<Pet[]>('/admin/pets?limit=100')
-  return request<Pet[]>(isAdopter.value ? buildQuery() : '/pets/my')
-})
-
-async function load() {
-  await auth.loadRole()
-  await fetchPets()
+async function refresh() {
+  if (!auth.role) {
+    await ensureRole()
+    return
+  }
+  await refetch()
 }
 
 function resetFilters() {
@@ -59,10 +70,7 @@ function resetFilters() {
   filters.maturity = ''
 }
 
-// 筛选条件一变就重新查询（服务端过滤，不在前端过滤）
-watch(filters, () => fetchPets())
-
-onMounted(load)
+onMounted(ensureRole)
 </script>
 
 <template>
@@ -83,7 +91,7 @@ onMounted(load)
         >
           发布宠物
         </el-button>
-        <el-button text :loading="loading" class="refresh" @click="load">↻ 刷新</el-button>
+        <el-button text :loading="loading" class="refresh" @click="refresh">↻ 刷新</el-button>
       </div>
     </div>
 
@@ -115,7 +123,7 @@ onMounted(load)
       <el-button v-if="hasFilters" text @click="resetFilters">清除筛选</el-button>
     </div>
 
-    <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" class="mt" />
+    <el-alert v-if="errorMessage" :title="errorMessage" type="error" show-icon :closable="false" class="mt" />
 
     <el-skeleton v-else-if="loading" :rows="4" animated class="mt" />
 
