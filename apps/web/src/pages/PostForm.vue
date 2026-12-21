@@ -3,13 +3,15 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import type { UploadRequestOptions, UploadUserFile } from 'element-plus'
-import { request, upload, assetUrl } from '../api'
+import { upload, assetUrl } from '../api'
 import AppHeader from '../components/AppHeader.vue'
+import { useCreatePostMutation } from '../features/community/composables/useCommunity'
 
 const router = useRouter()
 const content = ref('')
 const fileList = ref<UploadUserFile[]>([])
-const submitting = ref(false)
+const { mutateAsync: createPostMutation, isPending: submitting } =
+  useCreatePostMutation()
 const uploading = ref(false)
 
 const MAX_IMAGES = 9
@@ -76,18 +78,12 @@ async function submit() {
     return
   }
 
-  submitting.value = true
   try {
-    await request('/posts', {
-      method: 'POST',
-      body: JSON.stringify({ content: text, images: images.value }),
-    })
+    await createPostMutation({ content: text, images: images.value })
     ElMessage.success('发布成功')
     router.push('/community')
   } catch (e) {
     ElMessage.error((e as Error).message)
-  } finally {
-    submitting.value = false
   }
 }
 </script>
