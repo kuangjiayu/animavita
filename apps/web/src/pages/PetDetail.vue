@@ -12,10 +12,8 @@ import {
   usePetDetailQuery,
   usePetFavoriteQuery,
 } from '../features/pets/composables/usePetDetail'
-import type {
-  AdoptionQuestionnaire,
-} from '../features/pets/types/pet.types'
-import type { FollowUp } from '../types/follow-up'
+import { usePetFollowUpsQuery } from '../features/follow-ups/composables/useFollowUps'
+import type { AdoptionQuestionnaire } from '../features/pets/types/pet.types'
 
 const route = useRoute()
 const router = useRouter()
@@ -30,6 +28,12 @@ const errorMessage = computed(() =>
 
 // 前端判断“是不是我的宠物”：接口返回的 ownerId 与 JWT 里的 sub 比对
 const isOwner = computed(() => !!pet.value && pet.value.ownerId === auth.userId)
+
+const { data: followUpsData } = usePetFollowUpsQuery(
+  petId,
+  computed(() => !!pet.value && isOwner.value),
+)
+const followUps = computed(() => followUpsData.value ?? [])
 
 const canFavorite = computed(
   () => !!auth.role && !!pet.value && !isOwner.value && auth.role !== 'admin',
@@ -112,35 +116,11 @@ async function submitApply() {
   }
 }
 
-const followUps = ref<FollowUp[]>([])
-
-/** 送养人视角：看这只宠物领养后的回访记录（成长记录） */
-async function loadFollowUps(id: string) {
-  try {
-    followUps.value = await request<FollowUp[]>(`/pets/${id}/follow-ups`)
-  } catch {
-    // 未领养或无权查看时忽略
-  }
-}
-
 watch(petId, () => {
   applied.value = false
   applyOpen.value = false
   questionnaire.value = emptyQuestionnaire()
-  followUps.value = []
 })
-
-watch(
-  [pet, isOwner],
-  ([currentPet, owner]) => {
-    if (!currentPet || !owner) {
-      followUps.value = []
-      return
-    }
-    loadFollowUps(currentPet.id)
-  },
-  { immediate: true },
-)
 </script>
 
 <template>

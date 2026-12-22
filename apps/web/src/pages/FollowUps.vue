@@ -1,16 +1,20 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { request, upload, assetUrl } from '../api'
-import { useAsync } from '../composables/useAsync'
+import { upload, assetUrl } from '../api'
 import AppHeader from '../components/AppHeader.vue'
-import type { FollowUp } from '../types/follow-up'
+import {
+  useMyFollowUpsQuery,
+  useSubmitFollowUpMutation,
+} from '../features/follow-ups/composables/useFollowUps'
+import type { FollowUp } from '../features/follow-ups/types/follow-up.types'
 
 const router = useRouter()
 
-const { data, loading, error, run: load } = useAsync<FollowUp[]>(() =>
-  request<FollowUp[]>('/follow-ups/my'),
+const { data, isLoading, error } = useMyFollowUpsQuery()
+const errorMessage = computed(() =>
+  error.value instanceof Error ? error.value.message : '',
 )
 
 const pending = computed(() =>
@@ -23,7 +27,8 @@ const active = ref<FollowUp | null>(null)
 const note = ref('')
 const photos = ref<string[]>([])
 const uploading = ref(false)
-const submitting = ref(false)
+const { mutateAsync: submitFollowUpMutation, isPending: submitting } =
+  useSubmitFollowUpMutation()
 
 function openSubmit(item: FollowUp) {
   active.value = item
@@ -79,19 +84,16 @@ async function submit() {
     return
   }
 
-  submitting.value = true
   try {
-    await request(`/follow-ups/${active.value.id}/submit`, {
-      method: 'POST',
-      body: JSON.stringify({ note: note.value, photos: photos.value }),
+    await submitFollowUpMutation({
+      id: active.value.id,
+      note: note.value,
+      photos: photos.value,
     })
     ElMessage.success('已提交，谢谢你的分享')
     dialogOpen.value = false
-    await load()
   } catch (e) {
     ElMessage.error((e as Error).message)
-  } finally {
-    submitting.value = false
   }
 }
 
@@ -110,7 +112,6 @@ function windowHint(item: FollowUp) {
   return diff > 0 ? `还有 ${diff} 天` : '即将开放'
 }
 
-onMounted(load)
 </script>
 
 <template>
@@ -124,8 +125,15 @@ onMounted(load)
       <el-button text @click="router.push('/pets')">‹ 返回宠物</el-button>
     </div>
 
-    <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" class="mt" />
-    <el-skeleton v-else-if="loading" :rows="4" animated class="mt" />
+    <el-alert
+      v-if="errorMessage"
+      :title="errorMessage"
+      type="error"
+      show-icon
+      :closable="false"
+      class="mt"
+    />
+    <el-skeleton v-else-if="isLoading" :rows="4" animated class="mt" />
 
     <template v-else>
       <el-empty v-if="pending.length === 0 && done.length === 0" description="领养成功后这里会出现回访任务" class="mt" />
