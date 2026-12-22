@@ -21,3 +21,7 @@ export type NotificationFeed = {
   nextCursor: string | null
   unreadCount: number
 }
+
+export type NotificationUnreadCount = {
+  unreadCount: number
+}

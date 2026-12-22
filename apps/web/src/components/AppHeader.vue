@@ -1,16 +1,25 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../stores/auth'
-import { useNotifications } from '../stores/notifications'
 import { ElMessageBox } from 'element-plus'
 import { request } from '../api'
+import { useUnreadNotificationCountQuery } from '../features/notifications/composables/useNotifications'
 import type { Conversation } from '../types/chat'
 
 const router = useRouter()
 const route = useRoute()
 const auth = useAuth()
-const notifications = useNotifications()
+
+const { data: unreadNotificationData, refetch: refetchUnreadNotifications } =
+  useUnreadNotificationCountQuery()
+const unreadCount = computed(
+  () => unreadNotificationData.value?.unreadCount ?? 0,
+)
+
+function refreshNotifications() {
+  void refetchUnreadNotifications().catch(() => undefined)
+}
 
 const chatUnread = ref(0)
 const pendingReports = ref(0)
@@ -79,17 +88,16 @@ async function refreshChatUnread() {
   }
 }
 
-// 未读数：进页面拉一次、切路由拉一次、每分钟拉一次（没有推送时的简单方案）
+// 通知未读数由 Query 在挂载时拉取；这里保留切路由和每分钟的主动刷新
 let timer: number | undefined
 
 onMounted(() => {
-  notifications.refreshUnread()
   refreshChatUnread()
   refreshPendingReports()
   window.addEventListener('reports-updated', onReportsUpdated)
   document.addEventListener('visibilitychange', onVisibilityChange)
   timer = window.setInterval(() => {
-    notifications.refreshUnread()
+    refreshNotifications()
     refreshChatUnread()
     refreshPendingReports()
   }, 60000)
@@ -104,7 +112,7 @@ onUnmounted(() => {
 watch(
   () => route.fullPath,
   () => {
-    notifications.refreshUnread()
+    refreshNotifications()
     refreshChatUnread()
     refreshPendingReports()
   },
@@ -174,8 +182,8 @@ watch(
             d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 1 0-14 0v5l-1.6 1.6a1 1 0 0 0 .7 1.7h15.8a1 1 0 0 0 .7-1.7L19 16z"
           />
         </svg>
-        <span v-if="notifications.unreadCount > 0" class="badge">
-          {{ notifications.unreadCount > 99 ? '99+' : notifications.unreadCount }}
+        <span v-if="unreadCount > 0" class="badge">
+          {{ unreadCount > 99 ? '99+' : unreadCount }}
         </span>
       </button>
 
