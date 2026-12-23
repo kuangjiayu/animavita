@@ -23,8 +23,37 @@
 
 ---
 
+## 项目展示
+
+> 以下画面均由本仓库当前代码在本地实际运行后录制，演示数据使用真实宠物照片。动图展示关键操作，点击动图可查看对应的高清静帧。
+
+<p align="center">
+  <img src="./docs/assets/demo/pet-list.png" alt="Animavita 宠物列表：Max、Luna、Mittens、Rocky、Buddy 的宠物卡片" width="100%">
+</p>
+
+<p align="center"><sub><b>宠物列表</b> · 送养人 / 领养人分角色视图，支持物种、性别、体型、年龄段筛选与收藏</sub></p>
+
+| 领养人：填写问卷并提交申请 | 送养人：查看问卷与信誉分后审批 |
+| :---: | :---: |
+| [![领养人填写并提交领养问卷](./docs/assets/demo/apply-questionnaire.gif)](./docs/assets/demo/apply-questionnaire-detail.png) | [![送养人查看领养申请详情并同意领养](./docs/assets/demo/owner-approve.gif)](./docs/assets/demo/owner-approval-detail.png) |
+| 申请领养前先填写住房、陪伴时长、养宠经验与家人意见；提交后按钮变为「已申请」。 | 审批抽屉同时展示领养问卷与领养信誉分；同意后状态变为「已同意」，并自动生成回访任务。 |
+
+<p align="center">
+  <img src="./docs/assets/demo/community.png" alt="Animavita 宠物社区：六张宠物图文帖子卡片" width="100%">
+</p>
+
+<p align="center"><sub><b>宠物社区</b> · 图文发帖、点赞收藏、评论回复；让领养之外的交流也有地方发生</sub></p>
+
+| 领养回访 | 内容管理后台 |
+| :---: | :---: |
+| ![领养回访：第 7 / 30 / 90 天三条待完成任务](./docs/assets/demo/follow-ups.png) | ![内容管理后台：待处理与已忽略的举报记录](./docs/assets/demo/admin-reports.png) |
+| 领养成功后自动生成第 7 / 30 / 90 天回访任务，当天 24 小时窗口内可提交近况。 | 独立管理员角色只做审核：处理举报、下架宠物、删除内容，并保留每次处理记录。 |
+
+---
+
 ## 目录
 
+- [项目展示](#项目展示)
 - [这个项目是什么](#这个项目是什么)
 - [功能完成度](#功能完成度)
 - [设计亮点](#设计亮点)
