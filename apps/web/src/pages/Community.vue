@@ -1,37 +1,35 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { request, assetUrl } from '../api'
-import { useAsync } from '../composables/useAsync'
+import { ElMessage } from 'element-plus'
+import { assetUrl } from '../api'
 import AppHeader from '../components/AppHeader.vue'
 import { useAuth } from '../stores/auth'
-import type { Post, PostFeed } from '../types/post'
+import { useCommunityFeedQuery } from '../features/community/composables/useCommunity'
+import type { CommunityTab } from '../features/community/types/post.types'
 
-type Tab = 'all' | 'liked' | 'favorited'
+type Tab = CommunityTab
 
 const router = useRouter()
 const auth = useAuth()
-const posts = ref<Post[]>([])
-const nextCursor = ref<string | null>(null)
-const loadingMore = ref(false)
 const tab = ref<Tab>('all')
 
-/** 骨架屏延迟 180ms 显示：标签切换通常几十毫秒就返回，立刻画骨架会闪一下 */
-const showSkeleton = ref(false)
-let skeletonTimer: number | undefined
+const {
+  data,
+  error,
+  isLoading,
+  isFetchingNextPage,
+  hasNextPage,
+  fetchNextPage,
+} = useCommunityFeedQuery(tab)
 
-function scheduleSkeleton() {
-  cancelSkeleton()
-  skeletonTimer = window.setTimeout(() => {
-    showSkeleton.value = true
-  }, 180)
-}
-
-function cancelSkeleton() {
-  if (skeletonTimer) window.clearTimeout(skeletonTimer)
-  skeletonTimer = undefined
-  showSkeleton.value = false
-}
+const posts = computed(() =>
+  data.value?.pages.flatMap((page) => page.items) ?? [],
+)
+const errorMessage = computed(() => {
+  if (posts.value.length > 0) return ''
+  return error.value instanceof Error ? error.value.message : ''
+})
 
 const emptyText: Record<Tab, string> = {
   all: '还没有人发帖，来做第一个吧',
@@ -39,37 +37,38 @@ const emptyText: Record<Tab, string> = {
   favorited: '还没有收藏过任何帖子',
 }
 
-/** 三个标签对应三个数据源：信息流走游标分页，点赞/收藏是两个独立列表 */
-const { error, run: loadFirstPage } = useAsync<PostFeed | Post[]>(
-  async () => {
-    if (tab.value === 'all') {
-      const feed = await request<PostFeed>('/posts?limit=12')
-      posts.value = feed.items
-      nextCursor.value = feed.nextCursor
-      return feed
-    }
+/** 骨架屏延迟 180ms 显示：标签切换通常几十毫秒就返回，立刻画骨架会闪一下 */
+const showSkeleton = ref(false)
+let skeletonTimer: number | undefined
 
-    const list = await request<Post[]>(
-      tab.value === 'liked' ? '/posts/liked' : '/posts/favorited',
-    )
-    posts.value = list
-    nextCursor.value = null // 点赞/收藏列表一次返回，不分页
-    return list
+function cancelSkeleton() {
+  if (skeletonTimer) window.clearTimeout(skeletonTimer)
+  skeletonTimer = undefined
+  showSkeleton.value = false
+}
+
+watch(
+  isLoading,
+  (loading) => {
+    cancelSkeleton()
+    if (loading) {
+      skeletonTimer = window.setTimeout(() => {
+        showSkeleton.value = true
+      }, 180)
+    }
   },
+  { immediate: true },
 )
 
-async function loadMore() {
-  if (tab.value !== 'all' || !nextCursor.value || loadingMore.value) return
+onUnmounted(cancelSkeleton)
 
-  loadingMore.value = true
+async function loadMore() {
+  if (!hasNextPage.value || isFetchingNextPage.value) return
+
   try {
-    const feed = await request<PostFeed>(
-      `/posts?limit=12&cursor=${encodeURIComponent(nextCursor.value)}`,
-    )
-    posts.value = [...posts.value, ...feed.items]
-    nextCursor.value = feed.nextCursor
-  } finally {
-    loadingMore.value = false
+    await fetchNextPage()
+  } catch (e) {
+    ElMessage.error((e as Error).message)
   }
 }
 
@@ -83,18 +82,6 @@ function formatTime(iso: string) {
   return date.toLocaleDateString()
 }
 
-// 切换标签就重新拉对应数据源（骨架屏延迟出现，避免闪烁）
-watch(tab, async () => {
-  scheduleSkeleton()
-  await loadFirstPage()
-  cancelSkeleton()
-})
-
-onMounted(async () => {
-  scheduleSkeleton()
-  await loadFirstPage()
-  cancelSkeleton()
-})
 </script>
 
 <template>
@@ -121,7 +108,14 @@ onMounted(async () => {
       <el-radio-button value="favorited">我的收藏</el-radio-button>
     </el-radio-group>
 
-    <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" class="mt" />
+    <el-alert
+      v-if="errorMessage"
+      :title="errorMessage"
+      type="error"
+      show-icon
+      :closable="false"
+      class="mt"
+    />
 
     <el-skeleton v-else-if="showSkeleton" :rows="6" animated class="mt" />
 
@@ -176,8 +170,8 @@ onMounted(async () => {
       </el-col>
     </el-row>
 
-    <div v-if="nextCursor" class="more">
-      <el-button :loading="loadingMore" @click="loadMore">加载更多</el-button>
+    <div v-if="hasNextPage" class="more">
+      <el-button :loading="isFetchingNextPage" @click="loadMore">加载更多</el-button>
     </div>
   </div>
 </template>

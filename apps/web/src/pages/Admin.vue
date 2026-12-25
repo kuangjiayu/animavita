@@ -1,58 +1,63 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { request, assetUrl } from '../api'
+import { assetUrl } from '../api'
 import AppHeader from '../components/AppHeader.vue'
-
-type Report = {
-  id: string
-  targetType: 'post' | 'comment'
-  targetId: string
-  reason: string
-  detail: string
-  status: 'pending' | 'handled'
-  /** 处理动作：remove = 已删除内容，dismiss = 已忽略；旧数据可能为 null */
-  handledAction: 'remove' | 'dismiss' | null
-  handledAt: string | null
-  createdAt: string
-  targetPreview: string
-  targetExists: boolean
-}
-
-type AdminPet = {
-  id: string
-  name: string
-  breed: string
-  status: string
-  photo: string
-  ownerId: string
-  ownerName: string
-  createdAt: string
-}
-
-type AdminPost = {
-  id: string
-  content: string
-  image: string
-  authorId: string
-  authorName: string
-  likeCount: number
-  commentCount: number
-  createdAt: string
-}
+import {
+  useAdminPetsQuery,
+  useAdminPostsQuery,
+  useDeleteAdminPostMutation,
+  useRemoveAdminPetMutation,
+} from '../features/admin/composables/useAdmin'
+import type { AdminPet, AdminPost } from '../features/admin/types/admin.types'
+import {
+  useHandleReportMutation,
+  useReportsQuery,
+} from '../features/reports/composables/useReports'
+import type { Report, ReportAction } from '../features/reports/types/report.types'
 
 const router = useRouter()
 
 const tab = ref<'reports' | 'pets' | 'posts'>('reports')
-
-const reports = ref<Report[]>([])
-const pets = ref<AdminPet[]>([])
-const posts = ref<AdminPost[]>([])
-
-const loading = ref(true)
-const busyId = ref('')
 const keyword = ref('')
+const appliedKeyword = ref('')
+const busyId = ref('')
+
+const reportsQuery = useReportsQuery({
+  enabled: computed(() => tab.value === 'reports'),
+  refetchInterval: 15_000,
+  refetchOnWindowFocus: true,
+})
+const petsQuery = useAdminPetsQuery(
+  appliedKeyword,
+  computed(() => tab.value === 'pets'),
+)
+const postsQuery = useAdminPostsQuery(
+  appliedKeyword,
+  computed(() => tab.value === 'posts'),
+)
+
+const reports = computed(() => reportsQuery.data.value ?? [])
+const pets = computed(() => petsQuery.data.value ?? [])
+const posts = computed(() => postsQuery.data.value ?? [])
+
+const loading = computed(() => {
+  if (tab.value === 'reports') return reportsQuery.isLoading.value
+  if (tab.value === 'pets') return petsQuery.isLoading.value
+  return postsQuery.isLoading.value
+})
+
+const errorMessage = computed(() => {
+  const error =
+    tab.value === 'reports'
+      ? reportsQuery.error.value
+      : tab.value === 'pets'
+        ? petsQuery.error.value
+        : postsQuery.error.value
+
+  return error instanceof Error ? error.message : ''
+})
 
 const reasonText: Record<string, string> = {
   spam: '广告引流',
@@ -87,44 +92,31 @@ function reportResultType(report: Report): 'warning' | 'danger' | 'info' {
   return report.handledAction === 'remove' ? 'danger' : 'info'
 }
 
-async function loadReports() {
-  reports.value = await request<Report[]>('/reports')
-
-  // 顶栏「管理」小红点跟着待处理数量走：处理完立刻更新，不等轮询
-  window.dispatchEvent(
-    new CustomEvent('reports-updated', {
-      detail: {
-        pending: reports.value.filter((item) => item.status === 'pending').length,
-      },
-    }),
-  )
+function applySearch() {
+  appliedKeyword.value = keyword.value.trim()
 }
 
-async function loadPets() {
-  const query = keyword.value ? `?q=${encodeURIComponent(keyword.value)}` : ''
-  pets.value = await request<AdminPet[]>(`/admin/pets${query}`)
-}
-
-async function loadPosts() {
-  const query = keyword.value ? `?q=${encodeURIComponent(keyword.value)}` : ''
-  posts.value = await request<AdminPost[]>(`/admin/posts${query}`)
+function clearSearch() {
+  keyword.value = ''
+  appliedKeyword.value = ''
 }
 
 async function load() {
-  loading.value = true
   try {
-    if (tab.value === 'reports') await loadReports()
-    if (tab.value === 'pets') await loadPets()
-    if (tab.value === 'posts') await loadPosts()
+    if (tab.value === 'reports') await reportsQuery.refetch()
+    if (tab.value === 'pets') await petsQuery.refetch()
+    if (tab.value === 'posts') await postsQuery.refetch()
   } catch (e) {
     ElMessage.error((e as Error).message)
-  } finally {
-    loading.value = false
   }
 }
 
+const { mutateAsync: handleReportMutation } = useHandleReportMutation()
+const { mutateAsync: removePetMutation } = useRemoveAdminPetMutation()
+const { mutateAsync: deletePostMutation } = useDeleteAdminPostMutation()
+
 /** 举报处理：remove 删除被举报内容，dismiss 判定不违规 */
-async function handleReport(report: Report, action: 'remove' | 'dismiss') {
+async function handleReport(report: Report, action: ReportAction) {
   if (busyId.value) return
 
   const label = action === 'remove' ? '删除该内容' : '标记为不违规'
@@ -141,13 +133,8 @@ async function handleReport(report: Report, action: 'remove' | 'dismiss') {
 
   busyId.value = report.id
   try {
-    await request(`/reports/${report.id}/handle`, {
-      method: 'PATCH',
-      body: JSON.stringify({ action }),
-    })
+    await handleReportMutation({ reportId: report.id, action })
     ElMessage.success(action === 'remove' ? '内容已删除' : '已标记处理')
-    // 只刷新列表，不切骨架屏：处理结果要留在原来的位置附近
-    await loadReports()
   } catch (e) {
     ElMessage.error((e as Error).message)
   } finally {
@@ -169,9 +156,8 @@ async function removePet(pet: AdminPet) {
 
   busyId.value = pet.id
   try {
-    await request(`/pets/${pet.id}`, { method: 'DELETE' })
+    await removePetMutation(pet.id)
     ElMessage.success('已下架')
-    await load()
   } catch (e) {
     ElMessage.error((e as Error).message)
   } finally {
@@ -181,20 +167,19 @@ async function removePet(pet: AdminPet) {
 
 async function removePost(post: AdminPost) {
   try {
-    await ElMessageBox.confirm('删除后帖子及其评论、点赞都会一并清理，确定吗？', '删除帖子', {
-      confirmButtonText: '删除',
-      cancelButtonText: '取消',
-      type: 'warning',
-    })
+    await ElMessageBox.confirm(
+      '删除后帖子及其评论、点赞都会一并清理，确定吗？',
+      '删除帖子',
+      { confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning' },
+    )
   } catch {
     return
   }
 
   busyId.value = post.id
   try {
-    await request(`/posts/${post.id}`, { method: 'DELETE' })
+    await deletePostMutation(post.id)
     ElMessage.success('已删除')
-    await load()
   } catch (e) {
     ElMessage.error((e as Error).message)
   } finally {
@@ -208,10 +193,9 @@ function formatTime(iso: string) {
 
 watch(tab, () => {
   keyword.value = ''
-  load()
+  appliedKeyword.value = ''
+  busyId.value = ''
 })
-
-onMounted(load)
 </script>
 
 <template>
@@ -238,11 +222,19 @@ onMounted(load)
         placeholder="搜索名称或内容"
         clearable
         class="search"
-        @keyup.enter="load"
-        @clear="load"
+        @keyup.enter="applySearch"
+        @clear="clearSearch"
       />
     </div>
 
+    <el-alert
+      v-if="errorMessage"
+      :title="errorMessage"
+      type="error"
+      show-icon
+      :closable="false"
+      class="mt"
+    />
     <el-skeleton v-if="loading" :rows="6" animated class="mt" />
 
     <!-- 举报处理 -->

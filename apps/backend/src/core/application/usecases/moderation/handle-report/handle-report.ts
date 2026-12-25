@@ -1,8 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import {
-  NotFoundError,
-  UnauthorizedError,
-} from '../../../../domain/errors';
+import { NotFoundError, UnauthorizedError } from '../../../../domain/errors';
 import ReportRepository, {
   REPORT_REPOSITORY,
 } from '../../../repositories/report.repository';

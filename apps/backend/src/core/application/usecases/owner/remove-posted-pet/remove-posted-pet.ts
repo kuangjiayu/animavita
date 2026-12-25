@@ -44,8 +44,9 @@ export default class RemovePostedPet {
     await this.petRepository.store(pet);
 
     // CONTEXT.md：撤下发布时，这只宠物下所有 pending 申请以 pet_removed 结束
-    const pending =
-      await this.adoptionRequestRepository.getPendingByPetId(pet.id);
+    const pending = await this.adoptionRequestRepository.getPendingByPetId(
+      pet.id,
+    );
 
     for (const request of pending) {
       request.deny('pet_removed');

@@ -1,47 +1,61 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { request, assetUrl } from '../api'
-import { useAsync } from '../composables/useAsync'
+import { assetUrl } from '../api'
 import { useAuth } from '../stores/auth'
 import AppHeader from '../components/AppHeader.vue'
-import type { Post, PostInteractions } from '../types/post'
-
-type CommentDto = {
-  id: string
-  postId: string
-  authorId: string
-  authorName: string
-  content: string
-  parentId: string | null
-  parentAuthorName: string | null
-  replyToId: string | null
-  replyToAuthorName: string | null
-  createdAt: string
-}
+import {
+  createEmptyInteractions,
+  useDeletePostMutation,
+  usePostDetailQuery,
+  usePostInteractionsQuery,
+  useTogglePostInteractionMutation,
+} from '../features/community/composables/usePostDetail'
+import {
+  useCreatePostCommentMutation,
+  useDeletePostCommentMutation,
+  usePostCommentsQuery,
+} from '../features/community/composables/usePostComments'
+import type {
+  CommentDto,
+  InteractionKind,
+} from '../features/community/types/post.types'
+import { useCreateReportMutation } from '../features/reports/composables/useReports'
+import type {
+  ReportReason,
+  ReportTargetType,
+} from '../features/reports/types/report.types'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuth()
+const postId = computed(() => String(route.params.id))
 
-const { data: post, loading, error, run: load } = useAsync<Post>(() =>
-  request<Post>(`/posts/${route.params.id}`),
+const { data: post, isLoading, error } = usePostDetailQuery(postId)
+const errorMessage = computed(() =>
+  error.value instanceof Error ? error.value.message : '',
 )
 
-const interactions = ref<PostInteractions>({
-  liked: false,
-  favorited: false,
-  likeCount: 0,
-  favoriteCount: 0,
-  commentCount: 0,
-})
-const comments = ref<CommentDto[]>([])
+const { data: interactionsData } = usePostInteractionsQuery(postId)
+const interactions = computed(
+  () => interactionsData.value ?? createEmptyInteractions(),
+)
+
+const { data: commentsData, error: commentsError } =
+  usePostCommentsQuery(postId)
+const comments = computed(() => commentsData.value ?? [])
+const commentsErrorMessage = computed(() =>
+  commentsError.value instanceof Error ? commentsError.value.message : '',
+)
+
 const commentText = ref('')
 const editorOpen = ref(false)
 const replyTo = ref<CommentDto | null>(null)
 
-const roots = computed(() => comments.value.filter((comment) => !comment.parentId))
+const roots = computed(() =>
+  comments.value.filter((comment) => !comment.parentId),
+)
 
 function repliesOf(rootId: string) {
   return comments.value.filter((comment) => comment.parentId === rootId)
@@ -56,11 +70,20 @@ function closeEditor() {
   editorOpen.value = false
   replyTo.value = null
 }
-const busy = ref(false)
-const sending = ref(false)
 
 const isMine = computed(() => !!post.value && post.value.authorId === auth.userId)
-const images = computed(() => (post.value?.images ?? []).map((image) => assetUrl(image)))
+const images = computed(() =>
+  (post.value?.images ?? []).map((image) => assetUrl(image)),
+)
+
+const {
+  mutateAsync: toggleInteraction,
+  isPending: interactionsPending,
+} = useTogglePostInteractionMutation()
+const { mutateAsync: createComment, isPending: sending } =
+  useCreatePostCommentMutation()
+const { mutateAsync: deleteComment } = useDeletePostCommentMutation()
+const { mutateAsync: deletePostMutation } = useDeletePostMutation()
 
 /* ---------- 图片手动轮播 ---------- */
 const track = ref<HTMLElement>()
@@ -78,49 +101,21 @@ function go(direction: -1 | 1) {
   element.scrollBy({ left: element.clientWidth * direction, behavior: 'smooth' })
 }
 
-/* ---------- 数据加载 ---------- */
-async function loadInteractions() {
-  try {
-    interactions.value = await request<PostInteractions>(
-      `/posts/${route.params.id}/interactions`,
-    )
-  } catch {
-    // 未登录或网络失败时保持默认值
-  }
-}
-
-async function loadComments() {
-  comments.value = await request<CommentDto[]>(`/posts/${route.params.id}/comments`)
-}
-
 /* ---------- 点赞 / 收藏 ---------- */
-async function toggle(kind: 'like' | 'favorite') {
-  if (!post.value || busy.value) return
+async function toggle(kind: InteractionKind) {
+  if (!post.value || interactionsPending.value) return
 
-  busy.value = true
-  const previous = { ...interactions.value }
-  const target = kind === 'like' ? !interactions.value.liked : !interactions.value.favorited
-
-  if (kind === 'like') {
-    interactions.value.liked = target
-    interactions.value.likeCount = Math.max(0, interactions.value.likeCount + (target ? 1 : -1))
-  } else {
-    interactions.value.favorited = target
-    interactions.value.favoriteCount = Math.max(
-      0,
-      interactions.value.favoriteCount + (target ? 1 : -1),
-    )
-  }
+  const target =
+    kind === 'like' ? !interactions.value.liked : !interactions.value.favorited
 
   try {
-    interactions.value = await request<PostInteractions>(`/posts/${post.value.id}/${kind}`, {
-      method: target ? 'PUT' : 'DELETE',
+    await toggleInteraction({
+      postId: post.value.id,
+      kind,
+      active: target,
     })
   } catch (e) {
-    interactions.value = previous
     ElMessage.error((e as Error).message)
-  } finally {
-    busy.value = false
   }
 }
 
@@ -136,44 +131,37 @@ async function sendComment() {
     ElMessage.error('评论不能为空')
     return
   }
+  if (sending.value) return
 
-  sending.value = true
   try {
-    await request(`/posts/${route.params.id}/comments`, {
-      method: 'POST',
-      body: JSON.stringify({
-        content: text,
-        parentId: replyTo.value ? replyTo.value.id : undefined,
-      }),
+    await createComment({
+      postId: postId.value,
+      content: text,
+      parentId: replyTo.value ? replyTo.value.id : undefined,
     })
     commentText.value = ''
     closeEditor()
-    await loadComments()
-    interactions.value.commentCount = comments.value.length
   } catch (e) {
     ElMessage.error((e as Error).message)
-  } finally {
-    sending.value = false
   }
 }
 
 async function removeComment(comment: CommentDto) {
   try {
-    await request(`/posts/${route.params.id}/comments/${comment.id}`, { method: 'DELETE' })
-    await loadComments()
-    interactions.value.commentCount = comments.value.length
+    await deleteComment({ postId: postId.value, commentId: comment.id })
   } catch (e) {
     ElMessage.error((e as Error).message)
   }
 }
 
 const reportOpen = ref(false)
-const reportTarget = ref<{ type: 'post' | 'comment'; id: string } | null>(null)
-const reportReason = ref<'spam' | 'abuse' | 'illegal' | 'other'>('spam')
+const reportTarget = ref<{ type: ReportTargetType; id: string } | null>(null)
+const reportReason = ref<ReportReason>('spam')
 const reportDetail = ref('')
-const reporting = ref(false)
+const { mutateAsync: createReportMutation, isPending: reporting } =
+  useCreateReportMutation()
 
-function openReport(type: 'post' | 'comment', id: string) {
+function openReport(type: ReportTargetType, id: string) {
   reportTarget.value = { type, id }
   reportReason.value = 'spam'
   reportDetail.value = ''
@@ -183,23 +171,17 @@ function openReport(type: 'post' | 'comment', id: string) {
 async function submitReport() {
   if (!reportTarget.value || reporting.value) return
 
-  reporting.value = true
   try {
-    await request('/reports', {
-      method: 'POST',
-      body: JSON.stringify({
-        targetType: reportTarget.value.type,
-        targetId: reportTarget.value.id,
-        reason: reportReason.value,
-        detail: reportDetail.value,
-      }),
+    await createReportMutation({
+      targetType: reportTarget.value.type,
+      targetId: reportTarget.value.id,
+      reason: reportReason.value,
+      detail: reportDetail.value,
     })
     reportOpen.value = false
     ElMessage.success('举报已提交，我们会尽快处理')
   } catch (e) {
     ElMessage.error((e as Error).message)
-  } finally {
-    reporting.value = false
   }
 }
 
@@ -207,7 +189,7 @@ async function remove() {
   if (!post.value) return
 
   try {
-    await request(`/posts/${post.value.id}`, { method: 'DELETE' })
+    await deletePostMutation(post.value.id)
     ElMessage.success('已删除')
     router.push('/community')
   } catch (e) {
@@ -225,9 +207,13 @@ function formatTime(iso: string) {
   return date.toLocaleDateString()
 }
 
-onMounted(async () => {
-  await load()
-  await Promise.all([loadInteractions(), loadComments()])
+watch(postId, () => {
+  activeIndex.value = 0
+  commentText.value = ''
+  closeEditor()
+  reportOpen.value = false
+  reportTarget.value = null
+  reportDetail.value = ''
 })
 </script>
 
@@ -236,8 +222,15 @@ onMounted(async () => {
   <div class="page">
     <el-button text class="back" @click="router.push('/community')">‹ 返回社区</el-button>
 
-    <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" class="mt" />
-    <el-skeleton v-else-if="loading" :rows="8" animated class="mt" />
+    <el-alert
+      v-if="errorMessage"
+      :title="errorMessage"
+      type="error"
+      show-icon
+      :closable="false"
+      class="mt"
+    />
+    <el-skeleton v-else-if="isLoading" :rows="8" animated class="mt" />
 
     <div v-else-if="post" class="sheet">
       <!-- 左侧：图片轮播 -->
@@ -300,7 +293,10 @@ onMounted(async () => {
 
           <p class="comments-title">共 {{ comments.length }} 条评论</p>
 
-          <p v-if="comments.length === 0" class="empty-comments">还没有评论，来说两句吧</p>
+          <p v-if="commentsErrorMessage && comments.length === 0" class="empty-comments">
+            {{ commentsErrorMessage }}
+          </p>
+          <p v-else-if="comments.length === 0" class="empty-comments">还没有评论，来说两句吧</p>
 
           <ul v-else class="comments">
             <li v-for="root in roots" :key="root.id" class="thread">
@@ -410,8 +406,9 @@ onMounted(async () => {
               type="button"
               class="act"
               :class="{ on: interactions.liked }"
-              :disabled="busy"
+              :disabled="interactionsPending"
               :aria-pressed="interactions.liked"
+              :aria-label="interactions.liked ? '取消点赞' : '点赞'"
               @click="toggle('like')"
             >
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
@@ -426,8 +423,9 @@ onMounted(async () => {
               type="button"
               class="act star"
               :class="{ on: interactions.favorited }"
-              :disabled="busy"
+              :disabled="interactionsPending"
               :aria-pressed="interactions.favorited"
+              :aria-label="interactions.favorited ? '取消收藏' : '收藏'"
               @click="toggle('favorite')"
             >
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
@@ -438,7 +436,13 @@ onMounted(async () => {
               <span class="count">{{ interactions.favoriteCount }}</span>
             </button>
 
-            <button type="button" class="act" :aria-expanded="editorOpen" @click="toggleEditor">
+            <button
+              type="button"
+              class="act"
+              aria-label="评论"
+              :aria-expanded="editorOpen"
+              @click="toggleEditor"
+            >
               <svg class="ico bubble" viewBox="0 0 24 24" aria-hidden="true">
                 <path
                   d="M12 3c4.97 0 9 3.36 9 7.5S16.97 18 12 18c-.86 0-1.69-.1-2.46-.29L5 20l1.1-3.3C4.16 15.3 3 13.05 3 10.5 3 6.36 7.03 3 12 3z"

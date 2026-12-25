@@ -92,9 +92,12 @@ export default class MongoConversationRepository
   async touch(conversationId: string): Promise<void> {
     if (!isValidObjectId(conversationId)) return;
 
-    await this.conversationModel.findByIdAndUpdate(new Types.ObjectId(conversationId), {
-      lastMessageAt: new Date(),
-    });
+    await this.conversationModel.findByIdAndUpdate(
+      new Types.ObjectId(conversationId),
+      {
+        lastMessageAt: new Date(),
+      },
+    );
   }
 
   async countUnread(conversationId: string, userId: string): Promise<number> {

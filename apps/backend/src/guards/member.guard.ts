@@ -34,9 +34,7 @@ export class MemberGuard implements CanActivate {
     if (!user?.role?.isMember) {
       // 必须是 403 而不是 401：前端把带 token 的 401 当作「会话失效」，
       // 会刷新令牌并最终登出——管理员只是没权限，不该被踢回登录页。
-      throw new ForbiddenException(
-        '管理员账号仅用于审核，不能参与发布与互动',
-      );
+      throw new ForbiddenException('管理员账号仅用于审核，不能参与发布与互动');
     }
 
     return true;

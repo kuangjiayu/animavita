@@ -22,3 +22,7 @@ allowBuilds:
   msw: false
   nx: false
   styled-components: false
+  vue-demi: true
+minimumReleaseAgeExclude:
+  - '@tanstack/query-core@5.108.9'
+  - '@tanstack/vue-query@5.108.9'

@@ -1,5 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { CONVERSATION_DAO, ConversationDao } from '../../../dao/conversation.dao';
+import {
+  CONVERSATION_DAO,
+  ConversationDao,
+} from '../../../dao/conversation.dao';
 import { ConversationDto } from '../../../dto/chat.dto';
 
 @Injectable()

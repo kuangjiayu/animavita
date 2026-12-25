@@ -28,7 +28,9 @@ const BANNED_WORDS = [
 /** 命中则抛 422；返回命中的词便于日志排查 */
 export function assertCleanText(text: string): void {
   const normalized = (text ?? '').toLowerCase();
-  const hit = BANNED_WORDS.find((word) => normalized.includes(word.toLowerCase()));
+  const hit = BANNED_WORDS.find((word) =>
+    normalized.includes(word.toLowerCase()),
+  );
 
   if (hit) {
     throw new EntityError(`内容包含违规词「${hit}」，请修改后再发布`);

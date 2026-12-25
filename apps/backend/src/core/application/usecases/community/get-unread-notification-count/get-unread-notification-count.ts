@@ -11,8 +11,9 @@ export default class GetUnreadNotificationCount {
   ) {}
 
   async execute(recipientId: string) {
-    const unreadCount =
-      await this.notificationRepository.countUnread(recipientId);
+    const unreadCount = await this.notificationRepository.countUnread(
+      recipientId,
+    );
 
     return { unreadCount };
   }

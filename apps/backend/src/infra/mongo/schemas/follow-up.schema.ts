@@ -6,7 +6,11 @@ import { MongoUser } from './user.schema';
 
 @Schema({ timestamps: true, collection: 'follow_ups' })
 export class MongoFollowUp {
-  @Prop({ required: true, type: Types.ObjectId, ref: MongoAdoptionRequest.name })
+  @Prop({
+    required: true,
+    type: Types.ObjectId,
+    ref: MongoAdoptionRequest.name,
+  })
   requestId: Types.ObjectId;
 
   @Prop({ required: true, type: Types.ObjectId, ref: MongoPet.name })

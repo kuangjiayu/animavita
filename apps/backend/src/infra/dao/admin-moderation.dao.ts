@@ -78,7 +78,9 @@ export default class MongoAdminModerationDao implements AdminModerationDao {
       .lean();
 
     const authorIds = [
-      ...new Set(posts.map((post) => post.authorId?.toString()).filter(Boolean)),
+      ...new Set(
+        posts.map((post) => post.authorId?.toString()).filter(Boolean),
+      ),
     ];
     const authors = await this.userModel
       .find({ _id: { $in: authorIds.map((id) => new Types.ObjectId(id)) } })

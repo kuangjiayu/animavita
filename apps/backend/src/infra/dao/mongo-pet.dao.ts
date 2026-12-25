@@ -32,7 +32,10 @@ export class MongoPetDAO implements PetDao {
     const finalRadius = radius * 10; // 1.2 = 12km
 
     // Mongo 的地理查询要 [经度, 纬度] 数组（GeoJSON 顺序），而领域里是 { latitude, longitude }
-    const point: [number, number] = [coordinates.longitude, coordinates.latitude];
+    const point: [number, number] = [
+      coordinates.longitude,
+      coordinates.latitude,
+    ];
 
     // 只把真正传进来的筛选条件拼进查询，undefined 不参与过滤
     const conditions: Record<string, unknown> = {
@@ -118,7 +121,9 @@ export class MongoPetDAO implements PetDao {
   }
 
   async getByOwner(ownerId): Promise<PetLike[]> {
-    const documents = await this.petModel.find({ user: new Types.ObjectId(ownerId) });
+    const documents = await this.petModel.find({
+      user: new Types.ObjectId(ownerId),
+    });
 
     return documents.map((document) => ({
       id: document._id.toString(),

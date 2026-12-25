@@ -1,8 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import {
-  NotFoundError,
-  UnauthorizedError,
-} from '../../../../domain/errors';
+import { NotFoundError, UnauthorizedError } from '../../../../domain/errors';
 import AdoptionRequestRepository, {
   ADOPTION_REQUEST_REPOSITORY,
 } from '../../../repositories/adoption-request.repository';

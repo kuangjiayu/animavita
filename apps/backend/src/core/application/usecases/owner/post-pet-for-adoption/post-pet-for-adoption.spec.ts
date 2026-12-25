@@ -113,9 +113,9 @@ describe('PostPetForAdoption', () => {
         photos: [],
       };
 
-      await expect(
-        postPetForAdoption.execute(input, user.id),
-      ).rejects.toThrow('At least one photo is required');
+      await expect(postPetForAdoption.execute(input, user.id)).rejects.toThrow(
+        'At least one photo is required',
+      );
     });
   });
 

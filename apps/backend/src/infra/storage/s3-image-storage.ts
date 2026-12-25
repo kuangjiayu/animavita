@@ -64,6 +64,8 @@ export default class S3ImageStorage implements ImageStorage {
 
     if (endpoint) return `${endpoint}/${this.bucket}/${key}`;
 
-    return `https://${this.bucket}.s3.${process.env.AWS_REGION ?? 'us-east-1'}.amazonaws.com/${key}`;
+    return `https://${this.bucket}.s3.${
+      process.env.AWS_REGION ?? 'us-east-1'
+    }.amazonaws.com/${key}`;
   }
 }

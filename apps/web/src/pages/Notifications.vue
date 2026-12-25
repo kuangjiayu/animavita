@@ -1,27 +1,46 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { request } from '../api'
-import { useAsync } from '../composables/useAsync'
-import { useNotifications } from '../stores/notifications'
 import AppHeader from '../components/AppHeader.vue'
-import type { NotificationFeed, NotificationItem, NotificationType } from '../types/notification'
+import {
+  useMarkAllNotificationsReadMutation,
+  useNotificationsFeedQuery,
+  useUnreadNotificationCountQuery,
+} from '../features/notifications/composables/useNotifications'
+import type {
+  NotificationItem,
+  NotificationType,
+} from '../features/notifications/types/notification.types'
 
 const router = useRouter()
-const store = useNotifications()
 
-const items = ref<NotificationItem[]>([])
-const nextCursor = ref<string | null>(null)
-const loadingMore = ref(false)
-
-const { loading, error, run: loadFirstPage } = useAsync<NotificationFeed>(async () => {
-  const feed = await request<NotificationFeed>('/notifications')
-  items.value = feed.items
-  nextCursor.value = feed.nextCursor
-  store.unreadCount = feed.unreadCount
-  return feed
+const {
+  data,
+  isLoading,
+  isFetchingNextPage,
+  hasNextPage,
+  fetchNextPage,
+  error,
+} = useNotificationsFeedQuery()
+const items = computed(() =>
+  data.value?.pages.flatMap((page) => page.items) ?? [],
+)
+const errorMessage = computed(() => {
+  if (items.value.length > 0) return ''
+  return error.value instanceof Error ? error.value.message : ''
 })
+
+const { data: unreadData } = useUnreadNotificationCountQuery()
+const unreadCount = computed(
+  () =>
+    unreadData.value?.unreadCount ??
+    data.value?.pages[0]?.unreadCount ??
+    0,
+)
+
+const { mutateAsync: markAllReadMutation, isPending: markingAll } =
+  useMarkAllNotificationsReadMutation()
 
 const textMap: Record<NotificationType, string> = {
   post_liked: '赞了你的帖子',
@@ -31,24 +50,20 @@ const textMap: Record<NotificationType, string> = {
 }
 
 async function loadMore() {
-  if (!nextCursor.value || loadingMore.value) return
+  if (!hasNextPage.value || isFetchingNextPage.value) return
 
-  loadingMore.value = true
   try {
-    const feed = await request<NotificationFeed>(
-      `/notifications?cursor=${encodeURIComponent(nextCursor.value)}`,
-    )
-    items.value = [...items.value, ...feed.items]
-    nextCursor.value = feed.nextCursor
-  } finally {
-    loadingMore.value = false
+    await fetchNextPage()
+  } catch (e) {
+    ElMessage.error((e as Error).message)
   }
 }
 
 async function markAllRead() {
+  if (markingAll.value) return
+
   try {
-    await store.markAllRead()
-    items.value = items.value.map((item) => ({ ...item, read: true }))
+    await markAllReadMutation()
     ElMessage.success('已全部标记为已读')
   } catch (e) {
     ElMessage.error((e as Error).message)
@@ -69,10 +84,6 @@ function formatTime(iso: string) {
   return date.toLocaleDateString()
 }
 
-onMounted(async () => {
-  await loadFirstPage()
-  await store.refreshUnread()
-})
 </script>
 
 <template>
@@ -83,11 +94,25 @@ onMounted(async () => {
         <h2 class="title">消息</h2>
         <p class="sub">有人点赞、收藏、评论或回复你时会出现在这里</p>
       </div>
-      <el-button text :disabled="store.unreadCount === 0" @click="markAllRead">全部已读</el-button>
+      <el-button
+        text
+        :disabled="unreadCount === 0"
+        :loading="markingAll"
+        @click="markAllRead"
+      >
+        全部已读
+      </el-button>
     </div>
 
-    <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" class="mt" />
-    <el-skeleton v-else-if="loading" :rows="5" animated class="mt" />
+    <el-alert
+      v-if="errorMessage"
+      :title="errorMessage"
+      type="error"
+      show-icon
+      :closable="false"
+      class="mt"
+    />
+    <el-skeleton v-else-if="isLoading" :rows="5" animated class="mt" />
     <el-empty v-else-if="items.length === 0" description="还没有消息" class="mt" />
 
     <ul v-else class="list">
@@ -111,8 +136,8 @@ onMounted(async () => {
       </li>
     </ul>
 
-    <div v-if="nextCursor" class="more">
-      <el-button :loading="loadingMore" @click="loadMore">加载更多</el-button>
+    <div v-if="hasNextPage" class="more">
+      <el-button :loading="isFetchingNextPage" @click="loadMore">加载更多</el-button>
     </div>
   </div>
 </template>

@@ -24,7 +24,9 @@ export default class Conversation {
 
   private constructor(attributes: Attributes) {
     if (attributes.adopterId === attributes.ownerId) {
-      throw new EntityError('Owner cannot start a conversation with themselves');
+      throw new EntityError(
+        'Owner cannot start a conversation with themselves',
+      );
     }
 
     this.id = attributes.id ?? '';

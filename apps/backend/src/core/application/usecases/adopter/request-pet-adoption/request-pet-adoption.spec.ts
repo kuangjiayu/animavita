@@ -99,7 +99,9 @@ describe('RequestPetAdoption', () => {
       const { id: ownerId } = await userService.create(ownerData);
       await completeSignUp.execute(ownerId, { role: 'owner' });
 
-      const petData = adoptionFactory.build({ photos: ['https://example.com/pet.jpg'] });
+      const petData = adoptionFactory.build({
+        photos: ['https://example.com/pet.jpg'],
+      });
       const { id: petId } = await postPetForAdoption.execute(petData, ownerId);
 
       const adopterData = userFactory.build();
@@ -120,7 +122,9 @@ describe('RequestPetAdoption', () => {
       const { id: ownerId } = await userService.create(ownerData);
       await completeSignUp.execute(ownerId, { role: 'owner' });
 
-      const petData = adoptionFactory.build({ photos: ['https://example.com/pet.jpg'] });
+      const petData = adoptionFactory.build({
+        photos: ['https://example.com/pet.jpg'],
+      });
       const { id: petId } = await postPetForAdoption.execute(petData, ownerId);
 
       const adopterData = userFactory.build();
@@ -144,7 +148,9 @@ describe('RequestPetAdoption', () => {
       const { id: ownerId } = await userService.create(ownerData);
       await completeSignUp.execute(ownerId, { role: 'owner' });
 
-      const petData = adoptionFactory.build({ photos: ['https://example.com/pet.jpg'] });
+      const petData = adoptionFactory.build({
+        photos: ['https://example.com/pet.jpg'],
+      });
       const { id: petId } = await postPetForAdoption.execute(petData, ownerId);
 
       const adopterData = userFactory.build();

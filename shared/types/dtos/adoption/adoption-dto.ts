@@ -1,4 +1,4 @@
-import { UserResponse } from "../user";
+import type { UserResponse } from "../user";
 
 export type AnimalGendersType = "male" | "female";
 export type AnimalType = "dog" | "cat" | "other";
@@ -22,5 +22,3 @@ export type AdoptionResponse = AdoptionType & {
   createdAt: string;
   updatedAt: string;
 };
-
-export default AdoptionType;

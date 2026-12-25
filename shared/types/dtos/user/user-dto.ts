@@ -1,4 +1,4 @@
-import { CredentialsType } from "../auth";
+import type { CredentialsType } from "../auth";
 
 export type Coordinates = { latitude: number; longitude: number };
 
@@ -18,5 +18,3 @@ export type UserResponse = UserType & {
   createdAt: string;
   updatedAt: string;
 };
-
-export default UserType;

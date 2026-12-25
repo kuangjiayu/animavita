@@ -5,7 +5,12 @@ import { MongoUser } from './user.schema';
 
 @Schema({ timestamps: true, collection: 'notifications' })
 export class MongoNotification {
-  @Prop({ required: true, type: Types.ObjectId, ref: MongoUser.name, index: true })
+  @Prop({
+    required: true,
+    type: Types.ObjectId,
+    ref: MongoUser.name,
+    index: true,
+  })
   recipientId: Types.ObjectId;
 
   @Prop({ required: true, type: Types.ObjectId, ref: MongoUser.name })

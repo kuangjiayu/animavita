@@ -2,51 +2,50 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { request } from '../api'
 import { useAuth } from '../stores/auth'
 import AppHeader from '../components/AppHeader.vue'
-import type { ChatMessage, Conversation, MessageFeed } from '../types/chat'
+import {
+  useConversationsQuery,
+  useMessagesQuery,
+  useSendMessageMutation,
+} from '../features/chat/composables/useChat'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuth()
 
-const conversations = ref<Conversation[]>([])
-const messages = ref<ChatMessage[]>([])
-const text = ref('')
-const loadingList = ref(true)
-/**
- * 骨架屏只在「加载超过 180ms」时才显示：
- * 接口通常几十毫秒就回来，立刻画骨架反而会闪一下，观感更差。
- */
-const showSkeleton = ref(false)
-const sending = ref(false)
-const scroller = ref<HTMLElement>()
-
-let skeletonTimer: number | undefined
-
-function scheduleSkeleton() {
-  cancelSkeleton()
-  skeletonTimer = window.setTimeout(() => {
-    showSkeleton.value = true
-  }, 180)
-}
-
-function cancelSkeleton() {
-  if (skeletonTimer) window.clearTimeout(skeletonTimer)
-  skeletonTimer = undefined
-  showSkeleton.value = false
-}
-
-/** 已经完整加载过消息的会话 id，用来区分首次加载与轮询刷新 */
-const loadedConversationId = ref('')
-
 const activeId = computed(() => (route.params.id as string) || '')
+
+const {
+  data: conversationsData,
+  isLoading: loadingList,
+} = useConversationsQuery({
+  enabled: computed(() => Boolean(auth.token) && auth.role !== 'admin'),
+  refetchInterval: 5000,
+  refetchOnWindowFocus: true,
+})
+const conversations = computed(() => conversationsData.value ?? [])
 const active = computed(
   () => conversations.value.find((item) => item.id === activeId.value) ?? null,
 )
 
-/** 送养人与领养人看到的引导语不同：一个是被问，一个是去问 */
+const { data: messagesData, isLoading: messagesLoading } = useMessagesQuery(
+  activeId,
+  {
+    refetchInterval: 5000,
+    refetchOnWindowFocus: true,
+  },
+)
+const messages = computed(() => messagesData.value?.items ?? [])
+
+const text = ref('')
+const scroller = ref<HTMLElement>()
+const showSkeleton = ref(false)
+let skeletonTimer: number | undefined
+
+const { mutateAsync: sendMessageMutation, isPending: sending } =
+  useSendMessageMutation()
+
 const isOwner = computed(() => auth.role === 'owner')
 const emptyTitle = computed(() =>
   isOwner.value ? '选择左侧的会话继续聊' : '选择左侧的会话开始聊天',
@@ -57,48 +56,27 @@ const emptyHint = computed(() =>
     : '想知道宠物更多情况？在宠物详情页点「立即沟通」',
 )
 
-async function loadConversations() {
-  try {
-    conversations.value = await request<Conversation[]>('/chat/conversations')
-  } catch {
-    // 未登录等情况静默
-  } finally {
-    loadingList.value = false
-  }
+/** 只在首次加载超过 180ms 时显示骨架，避免快速响应造成闪烁。 */
+function cancelSkeleton() {
+  if (skeletonTimer !== undefined) window.clearTimeout(skeletonTimer)
+  skeletonTimer = undefined
+  showSkeleton.value = false
 }
 
-/**
- * silent = true 时不显示骨架屏、不强制滚到底部，
- * 只在消息数量变化时滚到底，避免每 5 秒抖动一次。
- */
-async function loadMessages(options: { silent?: boolean } = {}) {
-  const conversationId = activeId.value
-  if (!conversationId) return
-
-  const firstLoad = loadedConversationId.value !== conversationId
-
-  // 首次进入会话才可能显示骨架屏，且延迟 180ms
-  if (firstLoad && !options.silent) scheduleSkeleton()
-
-  try {
-    const feed = await request<MessageFeed>(
-      `/chat/conversations/${conversationId}/messages`,
-    )
-
-    // 请求回来时用户可能已经切到别的会话，丢弃过期结果
-    if (activeId.value !== conversationId) return
-
-    const grew = feed.items.length !== messages.value.length
-    messages.value = feed.items
-    loadedConversationId.value = conversationId
+watch(
+  [activeId, messagesLoading],
+  ([conversationId, loading]) => {
     cancelSkeleton()
+    if (!conversationId || !loading) return
 
-    if (!options.silent || grew) await scrollToBottom()
-  } catch (e) {
-    cancelSkeleton()
-    if (!options.silent) ElMessage.error((e as Error).message)
-  }
-}
+    skeletonTimer = window.setTimeout(() => {
+      if (activeId.value === conversationId && messagesLoading.value) {
+        showSkeleton.value = true
+      }
+    }, 180)
+  },
+  { immediate: true },
+)
 
 async function scrollToBottom() {
   await nextTick()
@@ -106,29 +84,48 @@ async function scrollToBottom() {
   if (element) element.scrollTop = element.scrollHeight
 }
 
+let lastScrolledConversationId = ''
+let lastRenderedMessageCount = 0
+
+/**
+ * 每个会话的 Query 以 id 分键，异步结果不会写进共享数组。
+ * 仅在切换到另一个会话或消息数量增长时滚动到底部，轮询拿到相同消息不抖动。
+ */
+watch(
+  [activeId, () => messagesData.value?.items],
+  async ([conversationId, items]) => {
+    if (!conversationId || !items) return
+
+    const switched = lastScrolledConversationId !== conversationId
+    const grew =
+      !switched &&
+      conversationId === lastScrolledConversationId &&
+      items.length > lastRenderedMessageCount
+
+    if (!switched && !grew) return
+
+    lastScrolledConversationId = conversationId
+    lastRenderedMessageCount = items.length
+    await scrollToBottom()
+  },
+)
+
 async function send() {
   const content = text.value.trim()
+  const conversationId = activeId.value
 
-  if (!content || !activeId.value || sending.value) return
+  if (!content || !conversationId || sending.value) return
 
-  sending.value = true
   try {
-    await request(`/chat/conversations/${activeId.value}/messages`, {
-      method: 'POST',
-      body: JSON.stringify({ content }),
-    })
-    text.value = ''
-    await Promise.all([loadMessages({ silent: true }), loadConversations()])
-    await scrollToBottom()
+    await sendMessageMutation({ conversationId, content })
+    if (activeId.value === conversationId) text.value = ''
   } catch (e) {
     ElMessage.error((e as Error).message)
-  } finally {
-    sending.value = false
   }
 }
 
 function open(id: string) {
-  router.push(`/chat/${id}`)
+  router.push('/chat/' + id)
 }
 
 function formatTime(iso: string) {
@@ -136,38 +133,16 @@ function formatTime(iso: string) {
   const minutes = Math.floor((Date.now() - date.getTime()) / 60000)
 
   if (minutes < 1) return '刚刚'
-  if (minutes < 60) return `${minutes} 分钟前`
-  if (minutes < 60 * 24) return `${Math.floor(minutes / 60)} 小时前`
+  if (minutes < 60) return minutes + ' 分钟前'
+  if (minutes < 60 * 24) return Math.floor(minutes / 60) + ' 小时前'
   return date.toLocaleDateString()
 }
 
-// 切换会话时清空旧消息并重新加载
-watch(
-  activeId,
-  () => {
-    messages.value = []
-    loadMessages()
-  },
-  { immediate: true },
-)
-
-let poll: number | undefined
-
-onMounted(async () => {
-  await auth.loadRole()
-  await loadConversations()
-
-  // 简易实时：5 秒静默刷新当前会话，同时刷新会话列表的未读与摘要
-  poll = window.setInterval(() => {
-    loadMessages({ silent: true })
-    loadConversations()
-  }, 5000)
+onMounted(() => {
+  void auth.loadRole()
 })
 
-onUnmounted(() => {
-  if (poll) window.clearInterval(poll)
-  cancelSkeleton()
-})
+onUnmounted(cancelSkeleton)
 </script>
 
 <template>

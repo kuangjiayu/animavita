@@ -1,5 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { NOTIFICATION_DAO, NotificationDao } from '../../../dao/notification.dao';
+import {
+  NOTIFICATION_DAO,
+  NotificationDao,
+} from '../../../dao/notification.dao';
 import { NotificationFeed } from '../../../dto/notification.dto';
 import NotificationRepository, {
   NOTIFICATION_REPOSITORY,

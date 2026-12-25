@@ -15,8 +15,9 @@ export default class ListFavoritedPosts {
   ) {}
 
   async execute(userId: string): Promise<PostDto[]> {
-    const postIds =
-      await this.interactionRepository.listFavoritedPostIds(userId);
+    const postIds = await this.interactionRepository.listFavoritedPostIds(
+      userId,
+    );
 
     if (postIds.length === 0) return [];
 

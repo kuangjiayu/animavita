@@ -147,7 +147,9 @@ describe('AcceptAdoptionRequest', () => {
 
       await expect(
         acceptAdoptionRequest.execute({ requestId }, otherOwnerId),
-      ).rejects.toThrow("You're not authorized to accept requests for this pet");
+      ).rejects.toThrow(
+        "You're not authorized to accept requests for this pet",
+      );
 
       const untouched = await adoptionRequestRepository.getById(requestId);
       expect(untouched.status).toBe('pending');

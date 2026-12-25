@@ -1,58 +1,46 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../stores/auth'
-import { useNotifications } from '../stores/notifications'
 import { ElMessageBox } from 'element-plus'
-import { request } from '../api'
-import type { Conversation } from '../types/chat'
+import { useUnreadNotificationCountQuery } from '../features/notifications/composables/useNotifications'
+import { useConversationUnreadCount } from '../features/chat/composables/useChat'
+import { usePendingReportCountQuery } from '../features/reports/composables/useReports'
 
 const router = useRouter()
 const route = useRoute()
 const auth = useAuth()
-const notifications = useNotifications()
 
-const chatUnread = ref(0)
-const pendingReports = ref(0)
+const canUseMemberQueries = computed(
+  () => Boolean(auth.token) && auth.role !== 'admin',
+)
+const isAdmin = computed(() => auth.role === 'admin')
 
-/** 管理员「管理」入口的小红点：只查待处理举报数量 */
-async function refreshPendingReports() {
-  if (!auth.role) {
-    try {
-      await auth.loadRole()
-    } catch {
-      return
-    }
-  }
+const { data: unreadNotificationData } = useUnreadNotificationCountQuery({
+  enabled: canUseMemberQueries,
+  refetchInterval: 60_000,
+  refetchOnWindowFocus: true,
+})
+const unreadCount = computed(
+  () => unreadNotificationData.value?.unreadCount ?? 0,
+)
 
-  if (auth.role !== 'admin') {
-    pendingReports.value = 0
-    return
-  }
+const { unreadCount: chatUnread } = useConversationUnreadCount({
+  enabled: canUseMemberQueries,
+  refetchInterval: computed(() =>
+    route.path === '/chat' || route.path.startsWith('/chat/')
+      ? false
+      : 60_000,
+  ),
+  refetchOnWindowFocus: true,
+})
 
-  try {
-    const data = await request<{ count: number }>('/reports/pending-count')
-    pendingReports.value = data.count
-  } catch {
-    // 未登录或网络失败时静默
-  }
-}
-
-/** 管理页处理完举报后会广播数量，避免等下一次轮询 */
-function onReportsUpdated(event: Event) {
-  const detail = (event as CustomEvent<{ pending?: number }>).detail
-
-  if (typeof detail?.pending === 'number') {
-    pendingReports.value = detail.pending
-    return
-  }
-
-  refreshPendingReports()
-}
-
-function onVisibilityChange() {
-  if (document.visibilityState === 'visible') refreshPendingReports()
-}
+const { data: pendingReportData } = usePendingReportCountQuery({
+  enabled: isAdmin,
+  refetchInterval: 60_000,
+  refetchOnWindowFocus: true,
+})
+const pendingReports = computed(() => pendingReportData.value?.count ?? 0)
 
 async function signOut() {
   try {
@@ -69,46 +57,6 @@ async function signOut() {
   await auth.signOut()
   router.push('/login')
 }
-
-async function refreshChatUnread() {
-  try {
-    const list = await request<Conversation[]>('/chat/conversations')
-    chatUnread.value = list.reduce((sum, item) => sum + item.unreadCount, 0)
-  } catch {
-    // 未登录或网络失败时静默
-  }
-}
-
-// 未读数：进页面拉一次、切路由拉一次、每分钟拉一次（没有推送时的简单方案）
-let timer: number | undefined
-
-onMounted(() => {
-  notifications.refreshUnread()
-  refreshChatUnread()
-  refreshPendingReports()
-  window.addEventListener('reports-updated', onReportsUpdated)
-  document.addEventListener('visibilitychange', onVisibilityChange)
-  timer = window.setInterval(() => {
-    notifications.refreshUnread()
-    refreshChatUnread()
-    refreshPendingReports()
-  }, 60000)
-})
-
-onUnmounted(() => {
-  if (timer) window.clearInterval(timer)
-  window.removeEventListener('reports-updated', onReportsUpdated)
-  document.removeEventListener('visibilitychange', onVisibilityChange)
-})
-
-watch(
-  () => route.fullPath,
-  () => {
-    notifications.refreshUnread()
-    refreshChatUnread()
-    refreshPendingReports()
-  },
-)
 </script>
 
 <template>
@@ -174,8 +122,8 @@ watch(
             d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 1 0-14 0v5l-1.6 1.6a1 1 0 0 0 .7 1.7h15.8a1 1 0 0 0 .7-1.7L19 16z"
           />
         </svg>
-        <span v-if="notifications.unreadCount > 0" class="badge">
-          {{ notifications.unreadCount > 99 ? '99+' : notifications.unreadCount }}
+        <span v-if="unreadCount > 0" class="badge">
+          {{ unreadCount > 99 ? '99+' : unreadCount }}
         </span>
       </button>
 

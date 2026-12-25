@@ -55,7 +55,9 @@ export default class Report {
     const detail = (attributes.detail ?? '').trim();
 
     if (detail.length > MAX_DETAIL) {
-      throw new EntityError(`Report detail cannot exceed ${MAX_DETAIL} characters`);
+      throw new EntityError(
+        `Report detail cannot exceed ${MAX_DETAIL} characters`,
+      );
     }
 
     this.id = attributes.id ?? '';

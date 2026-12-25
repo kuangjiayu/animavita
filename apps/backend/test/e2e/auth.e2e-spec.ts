@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigModule } from '@nestjs/config';
 
 import * as request from 'supertest';
+import * as cookieParser from 'cookie-parser';
 
 import {
   TestMongoDataServicesModule,
@@ -27,6 +28,7 @@ const setup = async () => {
   }).compile();
 
   const app = moduleFixture.createNestApplication();
+  app.use(cookieParser());
   const service = moduleFixture.get<AuthService>(AuthService);
   const signInUsecase = moduleFixture.get<SignIn>(SignIn);
   const sessionRepository = moduleFixture.get<UserSessionRepository>(
@@ -46,6 +48,24 @@ const setup = async () => {
 const tomorrow = () => {
   const date = new Date();
   return date.setDate(date.getDate() + 1);
+};
+
+const readSetCookies = (headers: Record<string, unknown>): string[] => {
+  const raw = headers['set-cookie'];
+  if (!raw) return [];
+  return Array.isArray(raw) ? (raw as string[]) : [String(raw)];
+};
+
+const cookieValue = (
+  headers: Record<string, unknown>,
+  name: string,
+): string | undefined => {
+  const prefix = `${name}=`;
+  const cookie = readSetCookies(headers).find((value) =>
+    value.startsWith(prefix),
+  );
+  if (!cookie) return undefined;
+  return decodeURIComponent(cookie.slice(prefix.length).split(';')[0]);
 };
 
 describe('Authentication (e2e)', () => {
@@ -248,6 +268,151 @@ describe('Authentication (e2e)', () => {
         .get('/api/v1/auth/refresh')
         .auth(attackerTokens.refreshToken, { type: 'bearer' })
         .set('session-id', sessionId)
+        .expect(403);
+
+      await app.close();
+    });
+  });
+
+  describe('Web cookie authentication', () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('signs up with HttpOnly cookies and hides the refresh token', async () => {
+      const { app } = await setup();
+      const agent = request.agent(app.getHttpServer());
+
+      const response = await agent
+        .post('/api/v1/auth/web/signUp')
+        .send(createUserMock)
+        .expect(201);
+
+      expect(response.body).toEqual({
+        accessToken: expect.any(String),
+        name: 'Grosbilda',
+      });
+      expect(response.body.refreshToken).toBeUndefined();
+      expect(response.body.sessionId).toBeUndefined();
+
+      const cookies = readSetCookies(response.headers);
+      const refresh = cookies.find((value) =>
+        value.startsWith('animavita_refresh='),
+      );
+      const session = cookies.find((value) =>
+        value.startsWith('animavita_session='),
+      );
+      const csrf = cookies.find((value) => value.startsWith('animavita_csrf='));
+
+      expect(refresh).toMatch(/HttpOnly/);
+      expect(refresh).toMatch(/Path=\/api\/v1\/auth/);
+      expect(refresh).toMatch(/SameSite=Lax/);
+      expect(session).toMatch(/HttpOnly/);
+      expect(csrf).not.toMatch(/HttpOnly/);
+      expect(csrf).toMatch(/Path=\/(;|$)/);
+
+      await app.close();
+    });
+
+    it('refreshes with cookies and requires the CSRF header', async () => {
+      const { app, service } = await setup();
+      await service.signUp(createUserMock);
+
+      const agent = request.agent(app.getHttpServer());
+      const login = await agent
+        .post('/api/v1/auth/web/signIn')
+        .send({
+          email: createUserMock.email,
+          password: createUserMock.password,
+        })
+        .expect(200);
+
+      expect(login.body).toEqual({
+        accessToken: expect.any(String),
+        name: 'Grosbilda',
+      });
+
+      const csrf = cookieValue(login.headers, 'animavita_csrf');
+      const oldRefresh = cookieValue(login.headers, 'animavita_refresh');
+      const oldAccess = login.body.accessToken;
+
+      await agent.post('/api/v1/auth/web/refresh').expect(403);
+      await agent
+        .post('/api/v1/auth/web/refresh')
+        .set('x-csrf-token', 'wrong-token')
+        .expect(403);
+
+      jest.useFakeTimers({
+        doNotFake: ['nextTick'],
+        now: tomorrow(),
+      });
+
+      const response = await agent
+        .post('/api/v1/auth/web/refresh')
+        .set('x-csrf-token', csrf)
+        .expect(200);
+
+      expect(response.body).toEqual({
+        accessToken: expect.any(String),
+      });
+      expect(response.body.refreshToken).toBeUndefined();
+      expect(response.body.accessToken).not.toEqual(oldAccess);
+      expect(cookieValue(response.headers, 'animavita_refresh')).not.toEqual(
+        oldRefresh,
+      );
+
+      await request(app.getHttpServer())
+        .get('/api/v1/auth/me')
+        .auth(response.body.accessToken, { type: 'bearer' })
+        .expect(200);
+
+      await app.close();
+    });
+
+    it('requires CSRF on logout, clears cookies and revokes the session', async () => {
+      const { app, service } = await setup();
+      await service.signUp(createUserMock);
+
+      const agent = request.agent(app.getHttpServer());
+      const login = await agent
+        .post('/api/v1/auth/web/signIn')
+        .send({
+          email: createUserMock.email,
+          password: createUserMock.password,
+        })
+        .expect(200);
+
+      const csrf = cookieValue(login.headers, 'animavita_csrf');
+      const sessionId = cookieValue(login.headers, 'animavita_session');
+      const oldRefresh = cookieValue(login.headers, 'animavita_refresh');
+      const accessToken = login.body.accessToken;
+
+      await agent
+        .post('/api/v1/auth/web/logout')
+        .auth(accessToken, { type: 'bearer' })
+        .expect(403);
+
+      const logout = await agent
+        .post('/api/v1/auth/web/logout')
+        .auth(accessToken, { type: 'bearer' })
+        .set('x-csrf-token', csrf)
+        .expect(200);
+
+      expect(readSetCookies(logout.headers).join(';')).toMatch(
+        /animavita_refresh=;/,
+      );
+      await request(app.getHttpServer())
+        .get('/api/v1/auth/me')
+        .auth(accessToken, { type: 'bearer' })
+        .expect(401);
+
+      await request(app.getHttpServer())
+        .post('/api/v1/auth/web/refresh')
+        .set(
+          'Cookie',
+          `animavita_refresh=${oldRefresh}; animavita_session=${sessionId}; animavita_csrf=${csrf}`,
+        )
+        .set('x-csrf-token', csrf)
         .expect(403);
 
       await app.close();

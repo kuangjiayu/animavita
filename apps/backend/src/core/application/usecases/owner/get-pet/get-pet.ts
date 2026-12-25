@@ -9,7 +9,6 @@ import UserRepository, {
 } from '../../../repositories/user.repository';
 import { toPetDto } from '../../../dto/to-pet-dto';
 
-
 @Injectable()
 export default class GetPet {
   constructor(

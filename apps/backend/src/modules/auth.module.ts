@@ -5,6 +5,7 @@ import { AccessTokenStrategy } from '../auth/strategies/accessToken.strategy';
 import { RefreshTokenStrategy } from '../auth/strategies/refreshToken.strategy';
 import { UserModule } from './user.module';
 import { AuthController } from '../infra/controllers/auth.controller';
+import { WebAuthController } from '../infra/controllers/web-auth.controller';
 import SignIn from '../core/application/usecases/common/sign-in/sign-in';
 import { PASSWORD_HASHER } from '../core/domain/services/hasher.service';
 import { Argon2Hasher } from '../auth/argon2-password-hasher';
@@ -13,14 +14,16 @@ import { NestJwtTokenService } from '../auth/nest-jwt-token-service';
 import CompleteSignUp from '../core/application/usecases/common/complete-sign-up/complete-sign-up';
 import GetCurrentUserInfo from '../core/application/usecases/common/get-current-user-info/get-current-user-info';
 import { PhoneNumberController } from '../infra/controllers/phone-number.controller';
+import { WebRefreshTokenStrategy } from '../auth/strategies/webRefreshToken.strategy';
 
 @Module({
   imports: [JwtModule.register({}), UserModule],
-  controllers: [AuthController, PhoneNumberController],
+  controllers: [AuthController, WebAuthController, PhoneNumberController],
   providers: [
     AuthService,
     AccessTokenStrategy,
     RefreshTokenStrategy,
+    WebRefreshTokenStrategy,
     {
       provide: PASSWORD_HASHER,
       useClass: Argon2Hasher,

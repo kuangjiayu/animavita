@@ -28,6 +28,7 @@ services:
       - AWS_S3_BUCKET_NAME=animavita-uploads
       - AWS_ENDPOINT=http://localstack:4566
       # 内容审核（可选）：留空用关键词；本地一般写在 apps/backend/.env
+      # 这里默认放行，方便本地没配外部审核时继续发帖。生产见 docker-compose.prod.yml，默认拒绝。
       - CONTENT_MODERATION_URL=${CONTENT_MODERATION_URL:-}
       - CONTENT_MODERATION_KEY=${CONTENT_MODERATION_KEY:-}
       - CONTENT_MODERATION_FAIL_OPEN=${CONTENT_MODERATION_FAIL_OPEN:-true}

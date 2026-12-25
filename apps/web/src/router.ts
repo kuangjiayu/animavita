@@ -29,6 +29,9 @@ const router = createRouter({
 
 router.beforeEach(async (to) => {
   const auth = useAuth()
+  // 页面重载时先尝试用 refresh cookie 恢复会话，再判断路由权限
+  await auth.initialize()
+
   // 登录/注册页与协议页都不要求登录；但已登录时只把「登录/注册」重定向走，
   // 协议页仍然可看（比如从注册页点进去，登录后也需要能打开）
   const isAuthPage = to.path === '/login' || to.path === '/register'

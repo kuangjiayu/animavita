@@ -5,7 +5,12 @@ import { MongoUser } from './user.schema';
 
 @Schema({ timestamps: true, collection: 'comments' })
 export class MongoComment {
-  @Prop({ required: true, type: Types.ObjectId, ref: MongoPost.name, index: true })
+  @Prop({
+    required: true,
+    type: Types.ObjectId,
+    ref: MongoPost.name,
+    index: true,
+  })
   postId: Types.ObjectId;
 
   @Prop({ required: true, type: Types.ObjectId, ref: MongoUser.name })

@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
-import { MongoReport, ReportSchema } from '../infra/mongo/schemas/report.schema';
+import {
+  MongoReport,
+  ReportSchema,
+} from '../infra/mongo/schemas/report.schema';
 import { MongoPost, PostSchema } from '../infra/mongo/schemas/post.schema';
 import {
   CommentSchema,

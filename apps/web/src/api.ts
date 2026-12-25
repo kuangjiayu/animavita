@@ -9,13 +9,23 @@ const BASE = configuredBase || '/api/v1'
 
 export { BASE }
 
+export type ApiErrorCode = 'HTTP' | 'NETWORK' | 'TIMEOUT'
+
 export class ApiError extends Error {
   status: number
-  constructor(status: number, message: string) {
+  code: ApiErrorCode
+  constructor(status: number, message: string, code: ApiErrorCode = 'HTTP') {
     super(message)
+    this.name = 'ApiError'
     this.status = status
+    this.code = code
   }
 }
+
+// 普通 JSON 请求和刷新的超时；上传给更长的时间，避免大图在慢网络下被误杀
+const REQUEST_TIMEOUT_MS = 15_000
+const REFRESH_TIMEOUT_MS = 15_000
+const UPLOAD_TIMEOUT_MS = 60_000
 
 // 回调注册：api 层不 import store（否则循环依赖），只负责"出事时喊一声"
 let onUnauthorized: (() => void) | null = null
@@ -24,41 +34,108 @@ export function setUnauthorizedHandler(handler: () => void) {
   onUnauthorized = handler
 }
 
-// 从浏览器存储里取 token；没有就返回空对象。
-// 为什么不从 pinia 取：api 不能 import store（循环依赖），而 localStorage 由 signIn/signOut 同步维护。
+// access token 只存在内存；refresh token 和会话 id 在 HttpOnly Cookie 里。
+let accessToken = ''
+
+export function setAccessToken(token: string) {
+  accessToken = token
+}
+
+export function getAccessToken(): string {
+  return accessToken
+}
+
 function authHeader(): Record<string, string> {
-  const token = localStorage.getItem('token')
-  return token ? { Authorization: `Bearer ${token}` } : {}
+  return accessToken ? { Authorization: `Bearer ${accessToken}` } : {}
 }
 
-type Tokens = { accessToken: string; refreshToken: string; sessionId: string }
+const CSRF_COOKIE = 'animavita_csrf'
 
-function saveTokens(tokens: Tokens) {
-  localStorage.setItem('token', tokens.accessToken)
-  // 后端会轮换 refresh token（旧的立即失效），所以必须覆盖
-  localStorage.setItem('refreshToken', tokens.refreshToken)
-  localStorage.setItem('sessionId', tokens.sessionId)
-}
+function readCookie(name: string): string {
+  if (typeof document === 'undefined') return ''
+  const prefix = `${name}=`
 
-/** 用 refreshToken 换一套新令牌。故意用裸 fetch：走 request() 会在 401 时递归。 */
-async function doRefresh(): Promise<void> {
-  const refreshToken = localStorage.getItem('refreshToken')
-  const sessionId = localStorage.getItem('sessionId')
+  for (const part of document.cookie.split(';')) {
+    const item = part.trim()
+    if (!item.startsWith(prefix)) continue
 
-  if (!refreshToken || !sessionId) {
-    throw new ApiError(401, 'No refresh token')
+    const value = item.slice(prefix.length)
+    try {
+      return decodeURIComponent(value)
+    } catch {
+      return value
+    }
   }
 
-  const res = await fetch(`${BASE}/auth/refresh`, {
-    headers: {
-      Authorization: `Bearer ${refreshToken}`,
-      'session-id': sessionId,
+  return ''
+}
+
+function csrfHeader(): Record<string, string> {
+  const token = readCookie(CSRF_COOKIE)
+  return token ? { 'X-CSRF-Token': token } : {}
+}
+
+/**
+ * fetch 的统一超时和错误分类：
+ * - 超时 -> ApiError(TIMEOUT)
+ * - 网络错误 -> ApiError(NETWORK)
+ * - 调用方主动取消 -> 保留原始 AbortError，便于上层区分取消和失败
+ */
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<Response> {
+  const controller = new AbortController()
+  const callerSignal = init.signal
+  const forwardAbort = () => controller.abort()
+
+  if (callerSignal?.aborted) controller.abort()
+  else callerSignal?.addEventListener('abort', forwardAbort, { once: true })
+
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, timeoutMs)
+
+  try {
+    return await fetch(url, {
+      ...init,
+      credentials: init.credentials ?? 'include',
+      signal: controller.signal,
+    })
+  } catch (error) {
+    if (timedOut) throw new ApiError(0, '请求超时，请稍后重试', 'TIMEOUT')
+    if (callerSignal?.aborted) throw error
+    throw new ApiError(0, '网络异常，请检查网络后重试', 'NETWORK')
+  } finally {
+    clearTimeout(timer)
+    callerSignal?.removeEventListener('abort', forwardAbort)
+  }
+}
+
+/** 用 HttpOnly refresh cookie 换新的 access token。不能走 request()，否则 401 时会递归刷新。 */
+async function doRefresh(): Promise<void> {
+  const csrf = readCookie(CSRF_COOKIE)
+
+  if (!csrf) throw new ApiError(401, 'No active session')
+
+  const res = await fetchWithTimeout(
+    `${BASE}/auth/web/refresh`,
+    {
+      method: 'POST',
+      headers: { 'X-CSRF-Token': csrf },
     },
-  })
+    REFRESH_TIMEOUT_MS,
+  )
 
   if (!res.ok) throw new ApiError(res.status, 'Refresh failed')
 
-  saveTokens((await res.json()) as Tokens)
+  const data = (await res.json()) as { accessToken?: string }
+  if (!data?.accessToken) throw new ApiError(401, 'Refresh failed')
+
+  setAccessToken(data.accessToken)
 }
 
 // single-flight：并发多个 401 时只发一次刷新，其余请求复用同一个 Promise
@@ -73,46 +150,110 @@ function refreshOnce(): Promise<void> {
   return refreshing
 }
 
-export async function request<T>(
+/**
+ * 页面启动时用 refresh cookie 恢复会话。
+ * 没有会话（401/403）返回 null；网络错误向上抛，交给调用方决定怎么提示。
+ */
+export async function restoreSession(): Promise<string | null> {
+  if (!readCookie(CSRF_COOKIE)) return null
+
+  try {
+    await refreshOnce()
+    return accessToken
+  } catch (error) {
+    if (
+      error instanceof ApiError &&
+      (error.status === 401 || error.status === 403)
+    ) {
+      return null
+    }
+    throw error
+  }
+}
+
+/**
+ * 带着 token 的 401：刷新一次，让调用方重放。
+ * request 与 upload 共用，避免两条路径对「该不该登出」判断不一致。
+ * 返回 true 表示应该重放。
+ */
+async function recoverUnauthorized(carriesToken: boolean, retried: boolean): Promise<boolean> {
+  // 登录接口的 401 是密码错，请求本身没带 token，不刷新也不登出
+  if (!carriesToken) return false
+
+  if (!retried) {
+    try {
+      await refreshOnce()
+      return true
+    } catch (e) {
+      // 只有「刷新被服务端拒绝」才说明会话真的失效；
+      // 网络抖动、超时这类失败不该把用户踢下线，交给调用方提示重试
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+        onUnauthorized?.()
+      }
+      return false
+    }
+  }
+
+  // 换过卡、重放仍是 401：新 token 也不被接受，会话确实失效了
+  onUnauthorized?.()
+  return false
+}
+
+async function exchange<T>(
   path: string,
-  init: RequestInit = {},
-  retried = false,
+  init: RequestInit,
+  retried: boolean,
+  retry: () => Promise<T>,
+  timeoutMs: number,
 ): Promise<T> {
-  // 顺序即优先级：默认值在前，调用方显式传入的在后（后写覆盖前写）
+  // 顺序即优先级：调用方显式传入的头覆盖默认的 Authorization
   const headers = {
-    'Content-Type': 'application/json',
     ...authHeader(),
     ...(init.headers ?? {}),
   }
-  const res = await fetch(BASE + path, { ...init, headers })
+  const res = await fetchWithTimeout(BASE + path, { ...init, headers }, timeoutMs)
   const body = await res.json().catch(() => null)
 
   // 只有"带着 token 却被拒"才算会话失效；登录接口的 401 是密码错，不该跳转
   const carriesToken = Boolean((headers as Record<string, string>).Authorization)
 
-  if (res.status === 401 && carriesToken) {
-    if (!retried) {
-      let refreshed = false
-      try {
-        await refreshOnce()
-        refreshed = true
-      } catch (e) {
-        // 只有「刷新被服务端拒绝」才说明会话真的失效；
-        // 网络抖动、超时这类失败不该把用户踢下线，交给调用方提示重试
-        if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
-          onUnauthorized?.()
-        }
-      }
-      // 刷新成功才重放；重放放在 try 外，重放再失败不会被这里吞掉
-      if (refreshed) return await request<T>(path, init, true)
-    } else {
-      // 换过卡、重放仍是 401：新 token 也不被接受，会话确实失效了
-      onUnauthorized?.()
-    }
+  // 只对 401 刷新后重放一次；不自动重试网络错误或 5xx，避免非幂等写入被重复提交
+  if (res.status === 401 && (await recoverUnauthorized(carriesToken, retried))) {
+    return await retry()
   }
 
   if (!res.ok) throw new ApiError(res.status, body?.message ?? res.statusText)
   return body as T
+}
+
+export async function request<T>(
+  path: string,
+  init: RequestInit = {},
+  retried = false,
+): Promise<T> {
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(init.headers ?? {}),
+  }
+  return exchange<T>(
+    path,
+    { ...init, headers },
+    retried,
+    () => request<T>(path, init, true),
+    REQUEST_TIMEOUT_MS,
+  )
+}
+
+/** 退出登录：服务端撤销会话并清 Cookie；无论请求结果如何都清掉内存 token。 */
+export async function logoutWebSession(): Promise<void> {
+  try {
+    await request('/auth/web/logout', {
+      method: 'POST',
+      headers: csrfHeader(),
+    })
+  } finally {
+    setAccessToken('')
+  }
 }
 
 /** 把后端返回的相对路径（/uploads/x.png）拼成可用的绝对地址 */
@@ -123,22 +264,15 @@ export function assetUrl(path: string): string {
 }
 
 /**
- * 文件上传：不能复用 request()，因为 multipart 的 Content-Type
- * 必须由浏览器带 boundary 自动生成，手写会破坏解析。
+ * 文件上传。不能走 request()：multipart 的 Content-Type 必须由浏览器带 boundary 自动生成。
+ * 401 刷新与 request() 相同，过期 token 会先换票再重传这一份 FormData。
  */
-export async function upload<T>(path: string, form: FormData): Promise<T> {
-  const res = await fetch(BASE + path, {
-    method: 'POST',
-    headers: authHeader(),
-    body: form,
-  })
-
-  const body = await res.json().catch(() => null)
-
-  if (res.status === 401) {
-    onUnauthorized?.()
-  }
-
-  if (!res.ok) throw new ApiError(res.status, body?.message ?? res.statusText)
-  return body as T
+export async function upload<T>(path: string, form: FormData, retried = false): Promise<T> {
+  return exchange<T>(
+    path,
+    { method: 'POST', body: form },
+    retried,
+    () => upload(path, form, true),
+    UPLOAD_TIMEOUT_MS,
+  )
 }

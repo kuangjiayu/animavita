@@ -106,14 +106,20 @@ export class PostsController {
   @UseGuards(MemberGuard)
   @UseGuards(AccessTokenGuard)
   async favorite(@Param('id') id: string, @User() { sub: userId }: any) {
-    return this.setPostFavorite.execute({ postId: id, favorited: true }, userId);
+    return this.setPostFavorite.execute(
+      { postId: id, favorited: true },
+      userId,
+    );
   }
 
   @Delete(':id/favorite')
   @UseGuards(MemberGuard)
   @UseGuards(AccessTokenGuard)
   async unfavorite(@Param('id') id: string, @User() { sub: userId }: any) {
-    return this.setPostFavorite.execute({ postId: id, favorited: false }, userId);
+    return this.setPostFavorite.execute(
+      { postId: id, favorited: false },
+      userId,
+    );
   }
 
   @Get(':id/comments')
