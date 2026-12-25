@@ -14,13 +14,10 @@ import { MemberGuard } from '../../guards/member.guard';
 import CreateReport from '../../core/application/usecases/moderation/create-report/create-report';
 import ListReports from '../../core/application/usecases/moderation/list-reports/list-reports';
 import HandleReport from '../../core/application/usecases/moderation/handle-report/handle-report';
-
-type CreateReportBody = {
-  targetType: 'post' | 'comment';
-  targetId: string;
-  reason: 'spam' | 'abuse' | 'illegal' | 'other';
-  detail?: string;
-};
+import type {
+  CreateReportRequest,
+  HandleReportRequest,
+} from '@animavita/types';
 
 @Controller('api/v1/reports')
 @UseGuards(AccessTokenGuard)
@@ -33,7 +30,7 @@ export class ReportsController {
 
   @Post()
   @UseGuards(MemberGuard)
-  async create(@Body() body: CreateReportBody, @User() { sub }: JwtPayload) {
+  async create(@Body() body: CreateReportRequest, @User() { sub }: JwtPayload) {
     return this.createReport.execute(body, sub);
   }
 
@@ -53,7 +50,7 @@ export class ReportsController {
   @Patch(':id/handle')
   async handle(
     @Param('id') id: string,
-    @Body() body: { action?: 'remove' | 'dismiss' },
+    @Body() body: HandleReportRequest,
     @User() { sub }: JwtPayload,
   ) {
     return this.handleReport.execute(

@@ -34,7 +34,11 @@ Use the Node version in `.nvmrc`.
 
 For an end-to-end check (before a deploy, after an upgrade or a risky change), run the Maestro smoke tests: `pnpm e2e start` then `pnpm e2e test` (`start:ios` / `test:ios` for iOS). See `e2e/README.md`.
 
-CI runs backend and mobile tests separately (`.github/workflows/run-*-tests.yml`). Note that CI currently runs only backend **e2e** tests and does **not** typecheck either app — so a green CI does not mean `pnpm verify` passes. Run it locally.
+`Run verification` (`.github/workflows/run-verify.yml`) runs `pnpm verify`,
+`build:web`, backend e2e and the Web browser e2e suite for pull requests and
+`feat/**` pushes. The older backend/mobile test workflows remain as focused
+signals. Run `pnpm verify` locally before pushing so failures are easier to
+diagnose than in the full workflow.
 
 ## Running it
 

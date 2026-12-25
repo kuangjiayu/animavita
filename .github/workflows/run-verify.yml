@@ -20,7 +20,12 @@ jobs:
     # mongodb-memory-server 8.x 默认下载的 MongoDB 依赖 OpenSSL 1.1，
     # ubuntu-latest（24.04）缺少 libcrypto.so.1.1；与 backend e2e workflow 保持一致
     runs-on: ubuntu-22.04
-    timeout-minutes: 20
+    timeout-minutes: 30
+    env:
+      JWT_ACCESS_SECRET: ntxrNROULC23kz95igkbulmxuRQhnLYe9tt46Fk2mTs=
+      JWT_ACCESS_TOKEN_EXPIRATION: 5m
+      JWT_REFRESH_SECRET: bmp1tdFjGbq3SGXiH2lzarbJbfEziveC8wuO1e_wnIc
+      JWT_REFRESH_TOKEN_EXPIRATION: 7d
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -33,3 +38,9 @@ jobs:
 
       - name: Build web
         run: pnpm build:web
+
+      - name: Run backend e2e
+        run: pnpm backend test:e2e
+
+      - name: Run web browser e2e
+        run: pnpm test:web:e2e

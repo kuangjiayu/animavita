@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { request, assetUrl } from '../api'
+import { assetUrl } from '../api'
 import { useAuth } from '../stores/auth'
 import AppHeader from '../components/AppHeader.vue'
 import {
@@ -21,6 +21,11 @@ import type {
   CommentDto,
   InteractionKind,
 } from '../features/community/types/post.types'
+import { useCreateReportMutation } from '../features/reports/composables/useReports'
+import type {
+  ReportReason,
+  ReportTargetType,
+} from '../features/reports/types/report.types'
 
 const route = useRoute()
 const router = useRouter()
@@ -150,12 +155,13 @@ async function removeComment(comment: CommentDto) {
 }
 
 const reportOpen = ref(false)
-const reportTarget = ref<{ type: 'post' | 'comment'; id: string } | null>(null)
-const reportReason = ref<'spam' | 'abuse' | 'illegal' | 'other'>('spam')
+const reportTarget = ref<{ type: ReportTargetType; id: string } | null>(null)
+const reportReason = ref<ReportReason>('spam')
 const reportDetail = ref('')
-const reporting = ref(false)
+const { mutateAsync: createReportMutation, isPending: reporting } =
+  useCreateReportMutation()
 
-function openReport(type: 'post' | 'comment', id: string) {
+function openReport(type: ReportTargetType, id: string) {
   reportTarget.value = { type, id }
   reportReason.value = 'spam'
   reportDetail.value = ''
@@ -165,23 +171,17 @@ function openReport(type: 'post' | 'comment', id: string) {
 async function submitReport() {
   if (!reportTarget.value || reporting.value) return
 
-  reporting.value = true
   try {
-    await request('/reports', {
-      method: 'POST',
-      body: JSON.stringify({
-        targetType: reportTarget.value.type,
-        targetId: reportTarget.value.id,
-        reason: reportReason.value,
-        detail: reportDetail.value,
-      }),
+    await createReportMutation({
+      targetType: reportTarget.value.type,
+      targetId: reportTarget.value.id,
+      reason: reportReason.value,
+      detail: reportDetail.value,
     })
     reportOpen.value = false
     ElMessage.success('举报已提交，我们会尽快处理')
   } catch (e) {
     ElMessage.error((e as Error).message)
-  } finally {
-    reporting.value = false
   }
 }
 
@@ -408,6 +408,7 @@ watch(postId, () => {
               :class="{ on: interactions.liked }"
               :disabled="interactionsPending"
               :aria-pressed="interactions.liked"
+              :aria-label="interactions.liked ? '取消点赞' : '点赞'"
               @click="toggle('like')"
             >
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
@@ -424,6 +425,7 @@ watch(postId, () => {
               :class="{ on: interactions.favorited }"
               :disabled="interactionsPending"
               :aria-pressed="interactions.favorited"
+              :aria-label="interactions.favorited ? '取消收藏' : '收藏'"
               @click="toggle('favorite')"
             >
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
@@ -434,7 +436,13 @@ watch(postId, () => {
               <span class="count">{{ interactions.favoriteCount }}</span>
             </button>
 
-            <button type="button" class="act" :aria-expanded="editorOpen" @click="toggleEditor">
+            <button
+              type="button"
+              class="act"
+              aria-label="评论"
+              :aria-expanded="editorOpen"
+              @click="toggleEditor"
+            >
               <svg class="ico bubble" viewBox="0 0 24 24" aria-hidden="true">
                 <path
                   d="M12 3c4.97 0 9 3.36 9 7.5S16.97 18 12 18c-.86 0-1.69-.1-2.46-.29L5 20l1.1-3.3C4.16 15.3 3 13.05 3 10.5 3 6.36 7.03 3 12 3z"

@@ -53,3 +53,8 @@ apps/backend/.pnpm-store/
 # local uploads (dev only)
 uploads/
 **/.env.prod
+# Local dependency store and browser E2E artifacts
+/.tmp/
+apps/backend/.tmp/
+apps/web/playwright-report/
+apps/web/test-results/

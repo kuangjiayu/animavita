@@ -3,7 +3,6 @@ import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuth } from '../stores/auth'
-import { request } from '../api'
 import AppHeader from '../components/AppHeader.vue'
 import { breedLabel, label } from '../utils/labels'
 import {
@@ -13,6 +12,7 @@ import {
   usePetFavoriteQuery,
 } from '../features/pets/composables/usePetDetail'
 import { usePetFollowUpsQuery } from '../features/follow-ups/composables/useFollowUps'
+import { useOpenConversationMutation } from '../features/chat/composables/useChat'
 import type { AdoptionQuestionnaire } from '../features/pets/types/pet.types'
 
 const route = useRoute()
@@ -58,23 +58,20 @@ async function toggleFavorite() {
   }
 }
 
-const openingChat = ref(false)
+const {
+  mutateAsync: openConversationMutation,
+  isPending: openingChat,
+} = useOpenConversationMutation()
 
 /** 立即沟通：先拿到（或创建）与发布人的会话，再进入聊天室 */
 async function startChat() {
   if (!pet.value || openingChat.value) return
 
-  openingChat.value = true
   try {
-    const { id } = await request<{ id: string }>('/chat/conversations', {
-      method: 'POST',
-      body: JSON.stringify({ petId: pet.value.id }),
-    })
+    const { id } = await openConversationMutation({ petId: pet.value.id })
     router.push(`/chat/${id}`)
   } catch (e) {
     ElMessage.error((e as Error).message)
-  } finally {
-    openingChat.value = false
   }
 }
 

@@ -3,9 +3,10 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules, UploadRequestOptions } from 'element-plus'
-import { upload, assetUrl } from '../api'
 import AppHeader from '../components/AppHeader.vue'
 import { useCreatePetMutation } from '../features/pets/composables/usePets'
+import { useUploadImageMutation } from '../features/media/composables/useUploadImage'
+import { validateImageFile } from '../features/media/api/media.api'
 
 const router = useRouter()
 const formRef = ref<FormInstance>()
@@ -22,7 +23,8 @@ const maturity = ref<'puppy' | 'young' | 'adult' | 'senior'>('young')
 const size = ref<'small' | 'medium' | 'big'>('medium')
 const observations = ref('')
 const photo = ref('')
-const uploading = ref(false)
+const { mutateAsync: uploadImageMutation, isPending: uploading } =
+  useUploadImageMutation()
 
 /** el-form 校验需要一个 model 对象，这里用 getter 组合出当前值 */
 const model = {
@@ -109,40 +111,26 @@ function removePhoto() {
   formRef.value?.validateField('photo').catch(() => undefined)
 }
 
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024
-
 /** 上传前的客户端预检：只做体验优化，真正的校验在服务端 */
 function beforeUpload(file: File) {
-  const allowed = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
-
-  if (!allowed.includes(file.type)) {
-    ElMessage.error('只支持 jpg / png / gif / webp')
-    return false
-  }
-
-  if (file.size > MAX_IMAGE_BYTES) {
-    ElMessage.error('图片不能超过 5MB')
+  const error = validateImageFile(file)
+  if (error) {
+    ElMessage.error(error)
     return false
   }
 
   return true
 }
 
-/** 自定义上传：走 api.ts 的 upload()，自动带 token */
+/** 自定义上传：统一走媒体 Mutation，自动复用 Cookie/CSRF 会话 */
 async function uploadImage(options: UploadRequestOptions) {
-  const form = new FormData()
-  form.append('file', options.file)
-
-  uploading.value = true
   try {
-    const { url } = await upload<{ url: string }>('/uploads/image', form)
-    photo.value = assetUrl(url)
+    const { url } = await uploadImageMutation(options.file)
+    photo.value = url
     formRef.value?.validateField('photo').catch(() => undefined)
     ElMessage.success('图片已上传')
   } catch (e) {
     ElMessage.error((e as Error).message)
-  } finally {
-    uploading.value = false
   }
 }
 </script>
@@ -213,6 +201,7 @@ async function uploadImage(options: UploadRequestOptions) {
             <el-form-item label="宠物照片" prop="photo">
               <el-upload
                 class="uploader"
+                :disabled="uploading"
                 :show-file-list="false"
                 :before-upload="beforeUpload"
                 :http-request="uploadImage"

@@ -1,3 +1,5 @@
+import { toValue } from 'vue'
+import type { MaybeRefOrGetter } from 'vue'
 import {
   useInfiniteQuery,
   useMutation,
@@ -25,12 +27,23 @@ export function useNotificationsFeedQuery() {
   })
 }
 
-export function useUnreadNotificationCountQuery() {
-  return useQuery({
+type UnreadCountQueryOptions = {
+  enabled?: MaybeRefOrGetter<boolean>
+  refetchInterval?: MaybeRefOrGetter<number | false>
+  refetchOnWindowFocus?: boolean
+}
+
+export function useUnreadNotificationCountQuery(
+  options: UnreadCountQueryOptions = {},
+) {
+  return useQuery(() => ({
     queryKey: notificationKeys.unreadCount(),
     queryFn: fetchUnreadNotificationCount,
     staleTime: 0,
-  })
+    enabled: toValue(options.enabled) ?? true,
+    refetchInterval: toValue(options.refetchInterval) ?? false,
+    refetchOnWindowFocus: options.refetchOnWindowFocus ?? false,
+  }))
 }
 
 function markItemsRead(item: NotificationItem): NotificationItem {

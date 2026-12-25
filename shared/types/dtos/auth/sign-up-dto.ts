@@ -1,5 +1,5 @@
-import { Coordinates } from "../user";
-import { CredentialsType } from "./auth-dto";
+import type { Coordinates } from "../user";
+import type { CredentialsType } from "./auth-dto";
 
 export type SignUpRequest = {
   name: string;

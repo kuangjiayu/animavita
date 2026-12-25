@@ -1,67 +1,46 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../stores/auth'
 import { ElMessageBox } from 'element-plus'
-import { request } from '../api'
 import { useUnreadNotificationCountQuery } from '../features/notifications/composables/useNotifications'
-import type { Conversation } from '../types/chat'
+import { useConversationUnreadCount } from '../features/chat/composables/useChat'
+import { usePendingReportCountQuery } from '../features/reports/composables/useReports'
 
 const router = useRouter()
 const route = useRoute()
 const auth = useAuth()
 
-const { data: unreadNotificationData, refetch: refetchUnreadNotifications } =
-  useUnreadNotificationCountQuery()
+const canUseMemberQueries = computed(
+  () => Boolean(auth.token) && auth.role !== 'admin',
+)
+const isAdmin = computed(() => auth.role === 'admin')
+
+const { data: unreadNotificationData } = useUnreadNotificationCountQuery({
+  enabled: canUseMemberQueries,
+  refetchInterval: 60_000,
+  refetchOnWindowFocus: true,
+})
 const unreadCount = computed(
   () => unreadNotificationData.value?.unreadCount ?? 0,
 )
 
-function refreshNotifications() {
-  void refetchUnreadNotifications().catch(() => undefined)
-}
+const { unreadCount: chatUnread } = useConversationUnreadCount({
+  enabled: canUseMemberQueries,
+  refetchInterval: computed(() =>
+    route.path === '/chat' || route.path.startsWith('/chat/')
+      ? false
+      : 60_000,
+  ),
+  refetchOnWindowFocus: true,
+})
 
-const chatUnread = ref(0)
-const pendingReports = ref(0)
-
-/** 管理员「管理」入口的小红点：只查待处理举报数量 */
-async function refreshPendingReports() {
-  if (!auth.role) {
-    try {
-      await auth.loadRole()
-    } catch {
-      return
-    }
-  }
-
-  if (auth.role !== 'admin') {
-    pendingReports.value = 0
-    return
-  }
-
-  try {
-    const data = await request<{ count: number }>('/reports/pending-count')
-    pendingReports.value = data.count
-  } catch {
-    // 未登录或网络失败时静默
-  }
-}
-
-/** 管理页处理完举报后会广播数量，避免等下一次轮询 */
-function onReportsUpdated(event: Event) {
-  const detail = (event as CustomEvent<{ pending?: number }>).detail
-
-  if (typeof detail?.pending === 'number') {
-    pendingReports.value = detail.pending
-    return
-  }
-
-  refreshPendingReports()
-}
-
-function onVisibilityChange() {
-  if (document.visibilityState === 'visible') refreshPendingReports()
-}
+const { data: pendingReportData } = usePendingReportCountQuery({
+  enabled: isAdmin,
+  refetchInterval: 60_000,
+  refetchOnWindowFocus: true,
+})
+const pendingReports = computed(() => pendingReportData.value?.count ?? 0)
 
 async function signOut() {
   try {
@@ -78,45 +57,6 @@ async function signOut() {
   await auth.signOut()
   router.push('/login')
 }
-
-async function refreshChatUnread() {
-  try {
-    const list = await request<Conversation[]>('/chat/conversations')
-    chatUnread.value = list.reduce((sum, item) => sum + item.unreadCount, 0)
-  } catch {
-    // 未登录或网络失败时静默
-  }
-}
-
-// 通知未读数由 Query 在挂载时拉取；这里保留切路由和每分钟的主动刷新
-let timer: number | undefined
-
-onMounted(() => {
-  refreshChatUnread()
-  refreshPendingReports()
-  window.addEventListener('reports-updated', onReportsUpdated)
-  document.addEventListener('visibilitychange', onVisibilityChange)
-  timer = window.setInterval(() => {
-    refreshNotifications()
-    refreshChatUnread()
-    refreshPendingReports()
-  }, 60000)
-})
-
-onUnmounted(() => {
-  if (timer) window.clearInterval(timer)
-  window.removeEventListener('reports-updated', onReportsUpdated)
-  document.removeEventListener('visibilitychange', onVisibilityChange)
-})
-
-watch(
-  () => route.fullPath,
-  () => {
-    refreshNotifications()
-    refreshChatUnread()
-    refreshPendingReports()
-  },
-)
 </script>
 
 <template>

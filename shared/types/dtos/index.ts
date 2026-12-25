@@ -4,3 +4,6 @@ export * from "./adoption";
 export * from "./adoption-request";
 export * from "./opencage";
 export * from "./upload";
+export * from "./chat";
+export * from "./report";
+export * from "./admin";

@@ -13,8 +13,9 @@ import {
   IMAGE_STORAGE,
   ImageStorage,
 } from '../../core/application/services/image-storage.service';
+import { IMAGE_UPLOAD_MAX_BYTES } from '@animavita/types';
 
-const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_BYTES = IMAGE_UPLOAD_MAX_BYTES;
 
 @Controller('api/v1/uploads')
 export class UploadsController {

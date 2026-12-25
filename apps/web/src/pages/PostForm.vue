@@ -3,20 +3,21 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import type { UploadRequestOptions, UploadUserFile } from 'element-plus'
-import { upload, assetUrl } from '../api'
 import AppHeader from '../components/AppHeader.vue'
 import { useCreatePostMutation } from '../features/community/composables/useCommunity'
+import { useUploadImageMutation } from '../features/media/composables/useUploadImage'
+import { validateImageFile } from '../features/media/api/media.api'
 
 const router = useRouter()
 const content = ref('')
 const fileList = ref<UploadUserFile[]>([])
 const { mutateAsync: createPostMutation, isPending: submitting } =
   useCreatePostMutation()
-const uploading = ref(false)
+const { mutateAsync: uploadImageMutation, isPending: uploading } =
+  useUploadImageMutation()
 
 const MAX_IMAGES = 9
 const MAX_CONTENT = 2000
-const ALLOWED = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
 
 // 上传成功后按 uid 记下地址：不依赖 el-upload 内部的 file.response
 const uploaded = ref<Record<number, string>>({})
@@ -34,13 +35,9 @@ function beforeUpload(file: File) {
     return false
   }
 
-  if (!ALLOWED.includes(file.type)) {
-    ElMessage.error('只支持 jpg / png / gif / webp')
-    return false
-  }
-
-  if (file.size > 5 * 1024 * 1024) {
-    ElMessage.error('单张图片不能超过 5MB')
+  const error = validateImageFile(file)
+  if (error) {
+    ElMessage.error(error)
     return false
   }
 
@@ -48,20 +45,13 @@ function beforeUpload(file: File) {
 }
 
 async function uploadOne(options: UploadRequestOptions) {
-  const form = new FormData()
-  form.append('file', options.file)
-
-  uploading.value = true
   try {
-    const { url } = await upload<{ url: string }>('/uploads/image', form)
-    const absolute = assetUrl(url)
-    uploaded.value[options.file.uid] = absolute
-    options.onSuccess?.({ url: absolute })
+    const { url } = await uploadImageMutation(options.file)
+    uploaded.value[options.file.uid] = url
+    options.onSuccess?.({ url })
   } catch (e) {
     ElMessage.error((e as Error).message)
     options.onError?.(e as never)
-  } finally {
-    uploading.value = false
   }
 }
 
@@ -109,6 +99,7 @@ async function submit() {
         <el-upload
           v-model:file-list="fileList"
           list-type="picture-card"
+          :disabled="uploading"
           :limit="MAX_IMAGES"
           :before-upload="beforeUpload"
           :http-request="uploadOne"

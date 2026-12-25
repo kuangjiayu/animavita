@@ -2,13 +2,14 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { upload, assetUrl } from '../api'
 import AppHeader from '../components/AppHeader.vue'
 import {
   useMyFollowUpsQuery,
   useSubmitFollowUpMutation,
 } from '../features/follow-ups/composables/useFollowUps'
 import type { FollowUp } from '../features/follow-ups/types/follow-up.types'
+import { useUploadImageMutation } from '../features/media/composables/useUploadImage'
+import { validateImageFile } from '../features/media/api/media.api'
 
 const router = useRouter()
 
@@ -26,7 +27,8 @@ const dialogOpen = ref(false)
 const active = ref<FollowUp | null>(null)
 const note = ref('')
 const photos = ref<string[]>([])
-const uploading = ref(false)
+const { mutateAsync: uploadImageMutation, isPending: uploading } =
+  useUploadImageMutation()
 const { mutateAsync: submitFollowUpMutation, isPending: submitting } =
   useSubmitFollowUpMutation()
 
@@ -37,18 +39,12 @@ function openSubmit(item: FollowUp) {
   dialogOpen.value = true
 }
 
-async function uploadPhoto(options: { file: File }) {
-  const form = new FormData()
-  form.append('file', options.file)
-
-  uploading.value = true
+async function uploadPhoto(file: File) {
   try {
-    const { url } = await upload<{ url: string }>('/uploads/image', form)
-    photos.value.push(assetUrl(url))
+    const { url } = await uploadImageMutation(file)
+    photos.value.push(url)
   } catch (e) {
     ElMessage.error((e as Error).message)
-  } finally {
-    uploading.value = false
   }
 }
 
@@ -59,17 +55,13 @@ function pickPhoto(event: Event) {
 
   if (!file) return
 
-  if (!file.type.startsWith('image/')) {
-    ElMessage.error('只支持图片')
+  const error = validateImageFile(file)
+  if (error) {
+    ElMessage.error(error)
     return
   }
 
-  if (file.size > 5 * 1024 * 1024) {
-    ElMessage.error('图片不能超过 5MB')
-    return
-  }
-
-  uploadPhoto({ file })
+  void uploadPhoto(file)
 }
 
 function removePhoto(index: number) {
@@ -221,7 +213,13 @@ function windowHint(item: FollowUp) {
         </div>
 
         <label class="add">
-          <input type="file" accept="image/*" hidden @change="pickPhoto" />
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/gif,image/webp"
+            :disabled="uploading"
+            hidden
+            @change="pickPhoto"
+          />
           <span>{{ uploading ? '上传中…' : '+ 添加照片' }}</span>
         </label>
       </div>

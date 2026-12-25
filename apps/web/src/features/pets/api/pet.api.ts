@@ -63,3 +63,10 @@ export function createPet(input: CreatePetInput): Promise<void> {
     body: JSON.stringify(input),
   })
 }
+
+/** Withdraw a pet posting. The backend also cascade-denies pending requests. */
+export function removePet(petId: string): Promise<void> {
+  return request<void>(`/pets/${encodeURIComponent(petId)}`, {
+    method: 'DELETE',
+  })
+}

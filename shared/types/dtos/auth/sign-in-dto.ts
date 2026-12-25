@@ -1,4 +1,4 @@
-import { CredentialsType } from "./auth-dto";
+import type { CredentialsType } from "./auth-dto";
 
 export type SignInRequest = {
   email: string;

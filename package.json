@@ -10,6 +10,7 @@
     "e2e": "pnpm --filter e2e",
     "test": "pnpm backend test && pnpm mobile test && pnpm test:web",
     "test:web": "pnpm web test",
+    "test:web:e2e": "pnpm web test:e2e",
     "lint": "pnpm backend lint && pnpm mobile lint && pnpm lint:web",
     "lint:web": "pnpm web lint",
     "build:web": "pnpm web build",

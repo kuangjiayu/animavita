@@ -15,6 +15,10 @@ import OpenConversation from '../../core/application/usecases/chat/open-conversa
 import ListConversations from '../../core/application/usecases/chat/list-conversations/list-conversations';
 import ListMessages from '../../core/application/usecases/chat/list-messages/list-messages';
 import SendMessage from '../../core/application/usecases/chat/send-message/send-message';
+import type {
+  OpenConversationRequest,
+  SendMessageRequest,
+} from '@animavita/types';
 
 @Controller('api/v1/chat')
 @UseGuards(AccessTokenGuard)
@@ -30,7 +34,7 @@ export class ChatController {
   @Post('conversations')
   @UseGuards(MemberGuard)
   async open(
-    @Body() body: { petId: string; adopterId?: string },
+    @Body() body: OpenConversationRequest,
     @User() { sub }: JwtPayload,
   ) {
     // owner 通过审批视图发起时要指定申请人，adopter 自己发起时不需要
@@ -58,7 +62,7 @@ export class ChatController {
   @UseGuards(MemberGuard)
   async send(
     @Param('id') id: string,
-    @Body() body: { content: string },
+    @Body() body: SendMessageRequest,
     @User() { sub }: JwtPayload,
   ) {
     return this.sendMessage.execute(

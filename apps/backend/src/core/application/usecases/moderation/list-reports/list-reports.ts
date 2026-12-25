@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { ReportDto } from '@animavita/types';
 import { UnauthorizedError } from '../../../../domain/errors';
 import ReportRepository, {
   REPORT_REPOSITORY,
@@ -13,22 +14,7 @@ import CommentRepository, {
   COMMENT_REPOSITORY,
 } from '../../../repositories/comment.repository';
 
-export type ReportDto = {
-  id: string;
-  targetType: 'post' | 'comment';
-  targetId: string;
-  reason: string;
-  detail: string;
-  reporterId: string;
-  status: string;
-  /** 处理动作：remove = 已删除内容，dismiss = 已忽略；历史数据可能为 null */
-  handledAction: 'remove' | 'dismiss' | null;
-  handledAt: string | null;
-  createdAt: string;
-  /** 被举报内容的摘要，方便管理员快速判断（内容可能已被删除） */
-  targetPreview: string;
-  targetExists: boolean;
-};
+export type { ReportDto } from '@animavita/types';
 
 /** 举报列表：只有 admin 角色可用 */
 @Injectable()

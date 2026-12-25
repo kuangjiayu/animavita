@@ -1,3 +1,5 @@
+import type { UploadedImage } from '@animavita/types';
+
 export const IMAGE_STORAGE = 'IMAGE_STORAGE';
 
 export type ImageFile = {
@@ -7,10 +9,7 @@ export type ImageFile = {
   originalName?: string;
 };
 
-export type StoredImage = {
-  /** 可直接放进 <img src> 的地址：本地是 /uploads/xxx，对象存储是完整 URL */
-  url: string;
-};
+export type StoredImage = UploadedImage;
 
 /**
  * 图片存储端口。当前有两种实现：

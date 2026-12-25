@@ -1,7 +1,8 @@
 import { EntityError } from '../../core/domain/errors';
 import { ImageFile } from '../../core/application/services/image-storage.service';
+import { IMAGE_UPLOAD_MAX_BYTES } from '@animavita/types';
 
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = IMAGE_UPLOAD_MAX_BYTES;
 
 type Signature = {
   ext: string;

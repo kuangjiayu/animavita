@@ -3,7 +3,6 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuth } from '../stores/auth'
-import { request } from '../api'
 import AppHeader from '../components/AppHeader.vue'
 import {
   useAdoptionRequestDetailQuery,
@@ -15,6 +14,7 @@ import type {
   AdoptionRequest,
   AdoptionRequestStatus,
 } from '../features/adoption/types/adoption.types'
+import { useOpenConversationMutation } from '../features/chat/composables/useChat'
 
 type Status = AdoptionRequestStatus
 
@@ -134,7 +134,10 @@ const detailIsMine = computed(
   () => detail.value?.adopter.id === auth.userId,
 )
 
-const openingChat = ref(false)
+const {
+  mutateAsync: openConversationMutation,
+  isPending: openingChat,
+} = useOpenConversationMutation()
 
 const housingLabels: Record<string, string> = {
   own: '自有住房',
@@ -151,21 +154,15 @@ function openDetail(req: AdoptionRequest) {
 async function chatWithAdopter() {
   if (!detail.value || openingChat.value) return
 
-  openingChat.value = true
   try {
-    const { id } = await request<{ id: string }>('/chat/conversations', {
-      method: 'POST',
-      // 主人发起会话时必须指明和哪位申请人聊
-      body: JSON.stringify({
-        petId: detail.value.pet.id,
-        adopterId: detail.value.adopter.id,
-      }),
+    // 主人发起会话时必须指明和哪位申请人聊
+    const { id } = await openConversationMutation({
+      petId: detail.value.pet.id,
+      adopterId: detail.value.adopter.id,
     })
     router.push(`/chat/${id}`)
   } catch (e) {
     ElMessage.error((e as Error).message)
-  } finally {
-    openingChat.value = false
   }
 }
 
